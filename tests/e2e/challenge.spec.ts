@@ -11,6 +11,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
     page,
     request,
   }) => {
+    test.setTimeout(300_000);
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "error") {
@@ -24,16 +25,29 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
     const health = await healthRes.json();
     expect(health.ready).toBe(true);
 
-    // 1. Ensure clean demo dataset via admin API login + reset
-    const loginRes = await request.post("/api/auth", {
-      data: { email: ADMIN_EMAIL, password: ADMIN_PASS },
-    });
-    expect(loginRes.ok()).toBe(true);
-    const resetRes = await request.post("/api/demo/reset", {
-      data: { reason: "Playwright E2E baseline reset" },
-    });
-    expect(resetRes.ok()).toBe(true);
-    await request.delete("/api/auth");
+    // 1. Ensure clean baseline dataset (only reset upfront if not already at initial state)
+    let dashRes = await request.get("/api/dashboard");
+    if (!dashRes.ok()) {
+      await page.waitForTimeout(2000);
+      dashRes = await request.get("/api/dashboard");
+    }
+    expect(dashRes.ok()).toBe(true);
+    const dashBefore = await dashRes.json();
+    const alreadyBaseline =
+      dashBefore?.challengeHighlight?.usableInventory === 5 &&
+      dashBefore?.challengeHighlight?.proposalStatus === "pending";
+    if (!alreadyBaseline) {
+      const loginRes = await request.post("/api/auth", {
+        data: { email: ADMIN_EMAIL, password: ADMIN_PASS },
+      });
+      expect(loginRes.ok()).toBe(true);
+      const resetRes = await request.post("/api/demo/reset", {
+        data: { reason: "Playwright E2E baseline reset" },
+        timeout: 120_000,
+      });
+      expect(resetRes.ok()).toBe(true);
+      await request.delete("/api/auth");
+    }
 
     // 2. Command Center: verify Facility A Medicine X ~4-day critical spotlight
     await page.goto("/");
@@ -76,12 +90,12 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
     await page.goto("/expiry");
     await expect(page.getByText("BX-B-EXP18")).toBeVisible();
 
-    // 6. AI Decision Intelligence: verify grounded fallback explanation
+    // 6. AI Decision Intelligence: verify grounded AI explanation (live Gemini or deterministic fallback)
     await page.goto("/ai-insights");
-    await expect(page.getByText(/FAC-B/i).first()).toBeVisible();
     await expect(
       page.getByText(/Verified Supporting Facts/i)
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/Facility B|FAC-B/i).first()).toBeVisible();
 
     // 7. Supply Network Map: verify facility markers & routes
     await page.goto("/network-map");
@@ -142,7 +156,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
 
     await expect(
       page.getByText(new RegExp(`${medXProposal.proposalCode} approved`, "i"))
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 60_000 });
 
     // 11. Verify duplicate approval is rejected safely via authenticated browser session (409 Conflict)
     const dupRes = await page.request.post("/api/redistribution", {
@@ -175,7 +189,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
     await page.getByRole("button", { name: /Reset Demo Data/i }).click();
     await expect(
       page.getByText(/restored to initial baseline/i)
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 90_000 });
 
     expect(consoleErrors).toEqual([]);
   });

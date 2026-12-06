@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import "leaflet/dist/leaflet.css";
+import type * as LeafletTypes from "leaflet";
+import React, { useEffect, useRef } from "react";
 
 export interface MapNode {
   id: number;
@@ -30,9 +32,12 @@ export interface MapLink {
   routeSource: string;
 }
 
-const WIDTH = 820;
-const HEIGHT = 460;
-const PAD = 54;
+const NODE_COLORS: Record<MapNode["nodeStatus"], string> = {
+  critical: "#dc2626",
+  high: "#d97706",
+  donor: "#0d9488",
+  healthy: "#0f2544",
+};
 
 export function SupplyMapCanvas({
   nodes,
@@ -45,6 +50,132 @@ export function SupplyMapCanvas({
   selectedFacilityId: number | null;
   onSelectFacility: (id: number) => void;
 }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletTypes.Map | null>(null);
+  const layerGroupRef = useRef<LeafletTypes.LayerGroup | null>(null);
+  const leafletRef = useRef<typeof LeafletTypes | null>(null);
+  const hasFitBoundsRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function initMap() {
+      if (!containerRef.current || mapRef.current) return;
+      const L = await import("leaflet");
+      if (!active || !containerRef.current) return;
+
+      leafletRef.current = L;
+      const map = L.map(containerRef.current, {
+        center: [19.076, 73.5],
+        zoom: 6,
+        scrollWheelZoom: true,
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 18,
+      }).addTo(map);
+
+      const group = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      layerGroupRef.current = group;
+
+      renderLayers();
+    }
+
+    function renderLayers() {
+      const L = leafletRef.current;
+      const map = mapRef.current;
+      const group = layerGroupRef.current;
+      if (!L || !map || !group) return;
+
+      group.clearLayers();
+      if (nodes.length === 0) return;
+
+      const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+      // Draw transfer corridors
+      for (const link of links) {
+        if (link.status === "rejected") continue;
+        const src = nodeById.get(link.sourceFacilityId);
+        const dst = nodeById.get(link.destinationFacilityId);
+        if (!src || !dst) continue;
+
+        const isApproved =
+          link.status === "approved" || link.status === "modified";
+
+        const line = L.polyline(
+          [
+            [src.latitude, src.longitude],
+            [dst.latitude, dst.longitude],
+          ],
+          {
+            color: isApproved ? "#10b981" : "#0d9488",
+            weight: isApproved ? 3.5 : 2.5,
+            dashArray: isApproved ? undefined : "6, 6",
+            opacity: 0.85,
+          }
+        );
+
+        line.bindTooltip(
+          `${src.code} → ${dst.code}: ${link.medicineSku} (${link.quantity}u, ${link.estimatedEtaMinutes}m)`,
+          { sticky: true }
+        );
+        line.addTo(group);
+      }
+
+      // Draw facility circle markers
+      const boundsPoints: Array<[number, number]> = [];
+      for (const node of nodes) {
+        boundsPoints.push([node.latitude, node.longitude]);
+        const isSelected = selectedFacilityId === node.id;
+        const marker = L.circleMarker([node.latitude, node.longitude], {
+          radius: isSelected ? 11 : 8,
+          fillColor: NODE_COLORS[node.nodeStatus],
+          color: isSelected ? "#0f2544" : "#ffffff",
+          weight: isSelected ? 3 : 2,
+          fillOpacity: 0.95,
+        });
+
+        marker.bindTooltip(`${node.code} (${node.nodeStatus.toUpperCase()})`, {
+          direction: "top",
+          offset: [0, -6],
+        });
+        marker.bindPopup(
+          `<strong>${node.code} — ${node.name}</strong><br/>Region: ${node.region}<br/>Status: ${node.nodeStatus.toUpperCase()}<br/>Critical alerts: ${node.criticalCount}`
+        );
+        marker.on("click", () => onSelectFacility(node.id));
+        marker.addTo(group);
+      }
+
+      if (!hasFitBoundsRef.current && boundsPoints.length > 1) {
+        map.fitBounds(boundsPoints, { padding: [36, 36] });
+        hasFitBoundsRef.current = true;
+      }
+    }
+
+    if (mapRef.current) {
+      renderLayers();
+    } else {
+      void initMap();
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [nodes, links, selectedFacilityId, onSelectFacility]);
+
+  useEffect(() => {
+    return () => {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        layerGroupRef.current = null;
+        hasFitBoundsRef.current = false;
+      }
+    };
+  }, []);
+
   if (nodes.length === 0) {
     return (
       <div className="flex h-80 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-600">
@@ -53,155 +184,40 @@ export function SupplyMapCanvas({
     );
   }
 
-  const lats = nodes.map((n) => n.latitude);
-  const lons = nodes.map((n) => n.longitude);
-  const minLat = Math.min(...lats) - 0.5;
-  const maxLat = Math.max(...lats) + 0.5;
-  const minLon = Math.min(...lons) - 0.5;
-  const maxLon = Math.max(...lons) + 0.5;
-
-  const project = (lat: number, lon: number) => {
-    const x =
-      PAD + ((lon - minLon) / Math.max(0.1, maxLon - minLon)) * (WIDTH - PAD * 2);
-    const y =
-      HEIGHT -
-      PAD -
-      ((lat - minLat) / Math.max(0.1, maxLat - minLat)) * (HEIGHT - PAD * 2);
-    return { x, y };
-  };
-
-  const posById = new Map(
-    nodes.map((n) => [n.id, project(n.latitude, n.longitude)])
-  );
-
-  const nodeColor: Record<MapNode["nodeStatus"], string> = {
-    critical: "#dc2626",
-    high: "#d97706",
-    donor: "#0d9488",
-    healthy: "#1e3a8a",
-  };
-
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-[#0b1b33] p-3">
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full min-w-[600px]"
+    <div className="space-y-3">
+      <div
+        ref={containerRef}
         role="img"
         aria-label="Geospatial Supply Network Map showing facility risk nodes and proposed transfer routes"
+        className="h-[440px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm z-0"
+      />
+
+      {/* Keyboard-accessible facility quick-select bar */}
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="Facility Map Quick Select"
       >
-        <defs>
-          <marker
-            id="arrow-teal"
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerWidth="6"
-            markerHeight="6"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf" />
-          </marker>
-        </defs>
-
-        {/* Subtle grid */}
-        {[0.25, 0.5, 0.75].map((f) => (
-          <g key={f}>
-            <line
-              x1={PAD}
-              y1={HEIGHT * f}
-              x2={WIDTH - PAD}
-              y2={HEIGHT * f}
-              stroke="#1e3a5f"
-              strokeDasharray="4 4"
-            />
-            <line
-              x1={WIDTH * f}
-              y1={PAD}
-              x2={WIDTH * f}
-              y2={HEIGHT - PAD}
-              stroke="#1e3a5f"
-              strokeDasharray="4 4"
-            />
-          </g>
-        ))}
-
-        {/* Transfer Links */}
-        {links
-          .filter((l) => l.status !== "rejected")
-          .map((link) => {
-            const src = posById.get(link.sourceFacilityId);
-            const dst = posById.get(link.destinationFacilityId);
-            if (!src || !dst) return null;
-
-            const midX = (src.x + dst.x) / 2;
-            const midY = (src.y + dst.y) / 2 - 18;
-            const isApproved =
-              link.status === "approved" || link.status === "modified";
-
-            return (
-              <g key={link.proposalId}>
-                <path
-                  d={`M ${src.x} ${src.y} Q ${midX} ${midY} ${dst.x} ${dst.y}`}
-                  fill="none"
-                  stroke={isApproved ? "#34d399" : "#2dd4bf"}
-                  strokeWidth={isApproved ? 2.8 : 2}
-                  strokeDasharray={isApproved ? undefined : "6 4"}
-                  markerEnd="url(#arrow-teal)"
-                  opacity={0.9}
-                />
-                <text
-                  x={midX}
-                  y={midY - 4}
-                  textAnchor="middle"
-                  fill="#cbd5e1"
-                  fontSize={10}
-                  fontWeight={600}
-                >
-                  {link.medicineSku} ({link.quantity}u · {link.estimatedEtaMinutes}m)
-                </text>
-              </g>
-            );
-          })}
-
-        {/* Facility Nodes */}
         {nodes.map((node) => {
-          const p = posById.get(node.id)!;
           const isSelected = selectedFacilityId === node.id;
           return (
-            <g
+            <button
               key={node.id}
-              transform={`translate(${p.x}, ${p.y})`}
-              className="cursor-pointer"
+              type="button"
               onClick={() => onSelectFacility(node.id)}
-              role="button"
-              tabIndex={0}
-              aria-label={`${node.name} (${node.nodeStatus})`}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelectFacility(node.id);
-                }
-              }}
+              aria-pressed={isSelected}
+              className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                isSelected
+                  ? "border-[#0f2544] bg-[#0f2544] text-white"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
             >
-              <circle
-                r={isSelected ? 15 : 11}
-                fill={nodeColor[node.nodeStatus]}
-                stroke={isSelected ? "#ffffff" : "#94a3b8"}
-                strokeWidth={isSelected ? 3 : 1.5}
-              />
-              <text
-                y={23}
-                textAnchor="middle"
-                fill="#f8fafc"
-                fontSize={11}
-                fontWeight={700}
-              >
-                {node.code}
-              </text>
-            </g>
+              {node.code}
+            </button>
           );
         })}
-      </svg>
+      </div>
     </div>
   );
 }

@@ -29,7 +29,7 @@ All tests below were executed directly against the final codebase, **Neon Cloud 
    - Rejected proposal releasing donor soft allocations
 
 ## 3. Playwright End-to-End Suite (`npm run test:e2e`)
-**Total: 3 test files passed, 3 / 3 E2E tests passed (28.6s, Chromium)**
+**Total: 3 test files passed, 3 / 3 E2E tests passed (2.4m, Chromium against production server + Neon Cloud + Gemini 2.5 Flash + Leaflet OpenStreetMap)**
 
 1. `tests/e2e/health.spec.ts`: `/api/health` readiness & Command Center load with zero console errors.
 2. `tests/e2e/a11y.spec.ts`: Keyboard `Tab` focus to skip link, semantic `<nav>` & `<main>` landmarks, and mobile (`390×844`) drawer navigation with zero console errors.
