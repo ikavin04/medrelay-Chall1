@@ -1,5 +1,8 @@
 # MEDRELAY — Predictive Healthcare Supply Intelligence Network
 
+- **Live Deployed Application:** https://medrelay-chall1.vercel.app
+- **Public GitHub Repository:** https://github.com/ikavin04/medrelay-Chall1
+
 > **SYNTHETIC DATA NOTICE**: MEDRELAY is a Hack2Skill PromptWars demonstration platform operating exclusively on simulated healthcare inventory data. No real patient records, physical medicine transfers, or real supplier procurement orders occur. All transfer and procurement decisions require authorized human administrator approval.
 
 ## Overview
