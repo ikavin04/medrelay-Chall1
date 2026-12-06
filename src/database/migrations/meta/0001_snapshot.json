@@ -1,0 +1,2707 @@
+{
+  "id": "57674200-3074-44f9-aa10-9a0c8a96c5b3",
+  "prevId": "45e06c38-d93d-4834-8a4c-543ee9947e7c",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.audit_logs": {
+      "name": "audit_logs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_role": {
+          "name": "actor_role",
+          "type": "user_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_state": {
+          "name": "previous_state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "new_state": {
+          "name": "new_state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_audit_entity": {
+          "name": "idx_audit_entity",
+          "columns": [
+            {
+              "expression": "entity_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_audit_created_at": {
+          "name": "idx_audit_created_at",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "audit_logs_actor_user_id_users_id_fk": {
+          "name": "audit_logs_actor_user_id_users_id_fk",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.consumption_records": {
+      "name": "consumption_records",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumption_date": {
+          "name": "consumption_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_consumed": {
+          "name": "quantity_consumed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_consumption_facility_medicine_date": {
+          "name": "uq_consumption_facility_medicine_date",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "consumption_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_consumption_date": {
+          "name": "idx_consumption_date",
+          "columns": [
+            {
+              "expression": "consumption_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "consumption_records_facility_id_facilities_id_fk": {
+          "name": "consumption_records_facility_id_facilities_id_fk",
+          "tableFrom": "consumption_records",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "consumption_records_medicine_id_medicines_id_fk": {
+          "name": "consumption_records_medicine_id_medicines_id_fk",
+          "tableFrom": "consumption_records",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_consumption_qty_non_neg": {
+          "name": "chk_consumption_qty_non_neg",
+          "value": "\"consumption_records\".\"quantity_consumed\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expiry_predictions": {
+      "name": "expiry_predictions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days_to_expiry": {
+          "name": "days_to_expiry",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_consumption_before_expiry": {
+          "name": "expected_consumption_before_expiry",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_unconsumed_units": {
+          "name": "expected_unconsumed_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "potential_wastage_value": {
+          "name": "potential_wastage_value",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "redistribution_eligible_units": {
+          "name": "redistribution_eligible_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "risk_window": {
+          "name": "risk_window",
+          "type": "expiry_window",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_expiry_batch_id": {
+          "name": "uq_expiry_batch_id",
+          "columns": [
+            {
+              "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_expiry_risk_window": {
+          "name": "idx_expiry_risk_window",
+          "columns": [
+            {
+              "expression": "risk_window",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_expiry_facility_medicine": {
+          "name": "idx_expiry_facility_medicine",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "expiry_predictions_batch_id_inventory_batches_id_fk": {
+          "name": "expiry_predictions_batch_id_inventory_batches_id_fk",
+          "tableFrom": "expiry_predictions",
+          "columnsFrom": [
+            "batch_id"
+          ],
+          "tableTo": "inventory_batches",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "expiry_predictions_facility_id_facilities_id_fk": {
+          "name": "expiry_predictions_facility_id_facilities_id_fk",
+          "tableFrom": "expiry_predictions",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "expiry_predictions_medicine_id_medicines_id_fk": {
+          "name": "expiry_predictions_medicine_id_medicines_id_fk",
+          "tableFrom": "expiry_predictions",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_expiry_expected_consumed_non_neg": {
+          "name": "chk_expiry_expected_consumed_non_neg",
+          "value": "\"expiry_predictions\".\"expected_consumption_before_expiry\" >= 0"
+        },
+        "chk_expiry_unconsumed_non_neg": {
+          "name": "chk_expiry_unconsumed_non_neg",
+          "value": "\"expiry_predictions\".\"expected_unconsumed_units\" >= 0"
+        },
+        "chk_expiry_wastage_val_non_neg": {
+          "name": "chk_expiry_wastage_val_non_neg",
+          "value": "\"expiry_predictions\".\"potential_wastage_value\" >= 0"
+        },
+        "chk_expiry_eligible_non_neg": {
+          "name": "chk_expiry_eligible_non_neg",
+          "value": "\"expiry_predictions\".\"redistribution_eligible_units\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.facilities": {
+      "name": "facilities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facility_type": {
+          "name": "facility_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "has_cold_chain": {
+          "name": "has_cold_chain",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "storage_capacity_units": {
+          "name": "storage_capacity_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_role": {
+          "name": "contact_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_facilities_code": {
+          "name": "uq_facilities_code",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_facilities_region": {
+          "name": "idx_facilities_region",
+          "columns": [
+            {
+              "expression": "region",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_facilities_capacity_non_neg": {
+          "name": "chk_facilities_capacity_non_neg",
+          "value": "\"facilities\".\"storage_capacity_units\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.inventory_batches": {
+      "name": "inventory_batches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "batch_number": {
+          "name": "batch_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_batch_id": {
+          "name": "origin_batch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "strength": {
+          "name": "strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formulation": {
+          "name": "formulation",
+          "type": "formulation",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_requirement": {
+          "name": "storage_requirement",
+          "type": "storage_requirement",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_hand_quantity": {
+          "name": "on_hand_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reserved_quantity": {
+          "name": "reserved_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "confirmed_incoming_quantity": {
+          "name": "confirmed_incoming_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "expiry_date": {
+          "name": "expiry_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_batches_facility_medicine_batch": {
+          "name": "uq_batches_facility_medicine_batch",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "batch_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_batches_facility_medicine": {
+          "name": "idx_batches_facility_medicine",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_batches_expiry_date": {
+          "name": "idx_batches_expiry_date",
+          "columns": [
+            {
+              "expression": "expiry_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "inventory_batches_facility_id_facilities_id_fk": {
+          "name": "inventory_batches_facility_id_facilities_id_fk",
+          "tableFrom": "inventory_batches",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "inventory_batches_medicine_id_medicines_id_fk": {
+          "name": "inventory_batches_medicine_id_medicines_id_fk",
+          "tableFrom": "inventory_batches",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_batches_on_hand_non_neg": {
+          "name": "chk_batches_on_hand_non_neg",
+          "value": "\"inventory_batches\".\"on_hand_quantity\" >= 0"
+        },
+        "chk_batches_reserved_non_neg": {
+          "name": "chk_batches_reserved_non_neg",
+          "value": "\"inventory_batches\".\"reserved_quantity\" >= 0"
+        },
+        "chk_batches_incoming_non_neg": {
+          "name": "chk_batches_incoming_non_neg",
+          "value": "\"inventory_batches\".\"confirmed_incoming_quantity\" >= 0"
+        },
+        "chk_batches_reserved_lte_on_hand": {
+          "name": "chk_batches_reserved_lte_on_hand",
+          "value": "\"inventory_batches\".\"reserved_quantity\" <= \"inventory_batches\".\"on_hand_quantity\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.inventory_movements": {
+      "name": "inventory_movements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "movement_type": {
+          "name": "movement_type",
+          "type": "inventory_movement_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_delta": {
+          "name": "quantity_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_delta": {
+          "name": "reserved_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "incoming_delta": {
+          "name": "incoming_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "on_hand_after": {
+          "name": "on_hand_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_after": {
+          "name": "reserved_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usable_after": {
+          "name": "usable_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_type": {
+          "name": "reference_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_id": {
+          "name": "reference_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_movements_batch_created": {
+          "name": "idx_movements_batch_created",
+          "columns": [
+            {
+              "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_movements_facility_medicine_created": {
+          "name": "idx_movements_facility_medicine_created",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "inventory_movements_batch_id_inventory_batches_id_fk": {
+          "name": "inventory_movements_batch_id_inventory_batches_id_fk",
+          "tableFrom": "inventory_movements",
+          "columnsFrom": [
+            "batch_id"
+          ],
+          "tableTo": "inventory_batches",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "inventory_movements_facility_id_facilities_id_fk": {
+          "name": "inventory_movements_facility_id_facilities_id_fk",
+          "tableFrom": "inventory_movements",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "inventory_movements_medicine_id_medicines_id_fk": {
+          "name": "inventory_movements_medicine_id_medicines_id_fk",
+          "tableFrom": "inventory_movements",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "inventory_movements_actor_user_id_users_id_fk": {
+          "name": "inventory_movements_actor_user_id_users_id_fk",
+          "tableFrom": "inventory_movements",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_movements_on_hand_after_non_neg": {
+          "name": "chk_movements_on_hand_after_non_neg",
+          "value": "\"inventory_movements\".\"on_hand_after\" >= 0"
+        },
+        "chk_movements_reserved_after_non_neg": {
+          "name": "chk_movements_reserved_after_non_neg",
+          "value": "\"inventory_movements\".\"reserved_after\" >= 0"
+        },
+        "chk_movements_usable_after_non_neg": {
+          "name": "chk_movements_usable_after_non_neg",
+          "value": "\"inventory_movements\".\"usable_after\" >= 0"
+        },
+        "chk_movements_reserved_lte_on_hand": {
+          "name": "chk_movements_reserved_lte_on_hand",
+          "value": "\"inventory_movements\".\"reserved_after\" <= \"inventory_movements\".\"on_hand_after\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.medicines": {
+      "name": "medicines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sku": {
+          "name": "sku",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generic_name": {
+          "name": "generic_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strength": {
+          "name": "strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formulation": {
+          "name": "formulation",
+          "type": "formulation",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_requirement": {
+          "name": "storage_requirement",
+          "type": "storage_requirement",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ambient'"
+        },
+        "unit_cost": {
+          "name": "unit_cost",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "is_critical_essential": {
+          "name": "is_critical_essential",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "default_safety_days": {
+          "name": "default_safety_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_medicines_sku": {
+          "name": "uq_medicines_sku",
+          "columns": [
+            {
+              "expression": "sku",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_medicines_name": {
+          "name": "idx_medicines_name",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_medicines_unit_cost_non_neg": {
+          "name": "chk_medicines_unit_cost_non_neg",
+          "value": "\"medicines\".\"unit_cost\" >= 0"
+        },
+        "chk_medicines_safety_days_pos": {
+          "name": "chk_medicines_safety_days_pos",
+          "value": "\"medicines\".\"default_safety_days\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.procurement_recommendations": {
+      "name": "procurement_recommendations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forecast_daily_demand": {
+          "name": "forecast_daily_demand",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_time_demand": {
+          "name": "lead_time_demand",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "safety_stock_units": {
+          "name": "safety_stock_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usable_inventory": {
+          "name": "usable_inventory",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_incoming_units": {
+          "name": "confirmed_incoming_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending_redistribution_in_units": {
+          "name": "pending_redistribution_in_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_redistribution_in_units": {
+          "name": "approved_redistribution_in_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "raw_deficit_without_transfer": {
+          "name": "raw_deficit_without_transfer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_deficit_after_transfer": {
+          "name": "raw_deficit_after_transfer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommended_quantity_without_transfer": {
+          "name": "recommended_quantity_without_transfer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommended_quantity_after_transfer": {
+          "name": "recommended_quantity_after_transfer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estimated_cost_without_transfer": {
+          "name": "estimated_cost_without_transfer",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estimated_cost_after_transfer": {
+          "name": "estimated_cost_after_transfer",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "urgency": {
+          "name": "urgency",
+          "type": "procurement_urgency",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "procurement_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'recommended'"
+        },
+        "draft_reference": {
+          "name": "draft_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_procurement_facility_medicine": {
+          "name": "uq_procurement_facility_medicine",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_procurement_urgency": {
+          "name": "idx_procurement_urgency",
+          "columns": [
+            {
+              "expression": "urgency",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_procurement_status": {
+          "name": "idx_procurement_status",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "procurement_recommendations_facility_id_facilities_id_fk": {
+          "name": "procurement_recommendations_facility_id_facilities_id_fk",
+          "tableFrom": "procurement_recommendations",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "procurement_recommendations_medicine_id_medicines_id_fk": {
+          "name": "procurement_recommendations_medicine_id_medicines_id_fk",
+          "tableFrom": "procurement_recommendations",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "procurement_recommendations_supplier_id_suppliers_id_fk": {
+          "name": "procurement_recommendations_supplier_id_suppliers_id_fk",
+          "tableFrom": "procurement_recommendations",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "tableTo": "suppliers",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_proc_safety_non_neg": {
+          "name": "chk_proc_safety_non_neg",
+          "value": "\"procurement_recommendations\".\"safety_stock_units\" >= 0"
+        },
+        "chk_proc_usable_non_neg": {
+          "name": "chk_proc_usable_non_neg",
+          "value": "\"procurement_recommendations\".\"usable_inventory\" >= 0"
+        },
+        "chk_proc_incoming_non_neg": {
+          "name": "chk_proc_incoming_non_neg",
+          "value": "\"procurement_recommendations\".\"confirmed_incoming_units\" >= 0"
+        },
+        "chk_proc_pending_xfer_non_neg": {
+          "name": "chk_proc_pending_xfer_non_neg",
+          "value": "\"procurement_recommendations\".\"pending_redistribution_in_units\" >= 0"
+        },
+        "chk_proc_approved_xfer_non_neg": {
+          "name": "chk_proc_approved_xfer_non_neg",
+          "value": "\"procurement_recommendations\".\"approved_redistribution_in_units\" >= 0"
+        },
+        "chk_proc_qty_without_non_neg": {
+          "name": "chk_proc_qty_without_non_neg",
+          "value": "\"procurement_recommendations\".\"recommended_quantity_without_transfer\" >= 0"
+        },
+        "chk_proc_qty_after_non_neg": {
+          "name": "chk_proc_qty_after_non_neg",
+          "value": "\"procurement_recommendations\".\"recommended_quantity_after_transfer\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.route_estimates": {
+      "name": "route_estimates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "origin_facility_id": {
+          "name": "origin_facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_facility_id": {
+          "name": "destination_facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "distance_km": {
+          "name": "distance_km",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estimated_duration_minutes": {
+          "name": "estimated_duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "route_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'simulated_fallback'"
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_route_origin_destination": {
+          "name": "uq_route_origin_destination",
+          "columns": [
+            {
+              "expression": "origin_facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "route_estimates_origin_facility_id_facilities_id_fk": {
+          "name": "route_estimates_origin_facility_id_facilities_id_fk",
+          "tableFrom": "route_estimates",
+          "columnsFrom": [
+            "origin_facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "route_estimates_destination_facility_id_facilities_id_fk": {
+          "name": "route_estimates_destination_facility_id_facilities_id_fk",
+          "tableFrom": "route_estimates",
+          "columnsFrom": [
+            "destination_facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_route_distinct_facilities": {
+          "name": "chk_route_distinct_facilities",
+          "value": "\"route_estimates\".\"origin_facility_id\" <> \"route_estimates\".\"destination_facility_id\""
+        },
+        "chk_route_distance_non_neg": {
+          "name": "chk_route_distance_non_neg",
+          "value": "\"route_estimates\".\"distance_km\" >= 0"
+        },
+        "chk_route_duration_non_neg": {
+          "name": "chk_route_duration_non_neg",
+          "value": "\"route_estimates\".\"estimated_duration_minutes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_sessions_token_hash": {
+          "name": "uq_sessions_token_hash",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_sessions_user_id": {
+          "name": "idx_sessions_user_id",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_sessions_expires_at": {
+          "name": "idx_sessions_expires_at",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.stockout_predictions": {
+      "name": "stockout_predictions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "avg_7d_demand": {
+          "name": "avg_7d_demand",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "avg_28d_demand": {
+          "name": "avg_28d_demand",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forecast_daily_demand": {
+          "name": "forecast_daily_demand",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "demand_std_dev": {
+          "name": "demand_std_dev",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "demand_variability_cv": {
+          "name": "demand_variability_cv",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "data_completeness": {
+          "name": "data_completeness",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "observation_count": {
+          "name": "observation_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "usable_inventory": {
+          "name": "usable_inventory",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days_of_coverage": {
+          "name": "days_of_coverage",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "projected_stockout_date": {
+          "name": "projected_stockout_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reorder_point": {
+          "name": "reorder_point",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "safety_stock_units": {
+          "name": "safety_stock_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "risk_level": {
+          "name": "risk_level",
+          "type": "risk_level",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_confidence": {
+          "name": "data_confidence",
+          "type": "data_confidence",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "explanation_factors": {
+          "name": "explanation_factors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_stockout_facility_medicine": {
+          "name": "uq_stockout_facility_medicine",
+          "columns": [
+            {
+              "expression": "facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_stockout_risk_level": {
+          "name": "idx_stockout_risk_level",
+          "columns": [
+            {
+              "expression": "risk_level",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_stockout_projected_date": {
+          "name": "idx_stockout_projected_date",
+          "columns": [
+            {
+              "expression": "projected_stockout_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "stockout_predictions_facility_id_facilities_id_fk": {
+          "name": "stockout_predictions_facility_id_facilities_id_fk",
+          "tableFrom": "stockout_predictions",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "stockout_predictions_medicine_id_medicines_id_fk": {
+          "name": "stockout_predictions_medicine_id_medicines_id_fk",
+          "tableFrom": "stockout_predictions",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_stockout_usable_non_neg": {
+          "name": "chk_stockout_usable_non_neg",
+          "value": "\"stockout_predictions\".\"usable_inventory\" >= 0"
+        },
+        "chk_stockout_reorder_non_neg": {
+          "name": "chk_stockout_reorder_non_neg",
+          "value": "\"stockout_predictions\".\"reorder_point\" >= 0"
+        },
+        "chk_stockout_safety_non_neg": {
+          "name": "chk_stockout_safety_non_neg",
+          "value": "\"stockout_predictions\".\"safety_stock_units\" >= 0"
+        },
+        "chk_stockout_obs_non_neg": {
+          "name": "chk_stockout_obs_non_neg",
+          "value": "\"stockout_predictions\".\"observation_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.suppliers": {
+      "name": "suppliers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_time_days": {
+          "name": "lead_time_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_order_quantity": {
+          "name": "min_order_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_size": {
+          "name": "pack_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_price": {
+          "name": "unit_price",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "reliability_score": {
+          "name": "reliability_score",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_suppliers_code": {
+          "name": "uq_suppliers_code",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_suppliers_medicine_id": {
+          "name": "idx_suppliers_medicine_id",
+          "columns": [
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "suppliers_medicine_id_medicines_id_fk": {
+          "name": "suppliers_medicine_id_medicines_id_fk",
+          "tableFrom": "suppliers",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_suppliers_lead_time_pos": {
+          "name": "chk_suppliers_lead_time_pos",
+          "value": "\"suppliers\".\"lead_time_days\" > 0"
+        },
+        "chk_suppliers_moq_pos": {
+          "name": "chk_suppliers_moq_pos",
+          "value": "\"suppliers\".\"min_order_quantity\" > 0"
+        },
+        "chk_suppliers_pack_size_pos": {
+          "name": "chk_suppliers_pack_size_pos",
+          "value": "\"suppliers\".\"pack_size\" > 0"
+        },
+        "chk_suppliers_unit_price_non_neg": {
+          "name": "chk_suppliers_unit_price_non_neg",
+          "value": "\"suppliers\".\"unit_price\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transfer_allocations": {
+      "name": "transfer_allocations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "transfer_proposal_id": {
+          "name": "transfer_proposal_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_number": {
+          "name": "batch_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strength": {
+          "name": "strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formulation": {
+          "name": "formulation",
+          "type": "formulation",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_requirement": {
+          "name": "storage_requirement",
+          "type": "storage_requirement",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_expiry_date": {
+          "name": "batch_expiry_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allocated_quantity": {
+          "name": "allocated_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_allocation_proposal_batch": {
+          "name": "uq_allocation_proposal_batch",
+          "columns": [
+            {
+              "expression": "transfer_proposal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_allocation_batch_id": {
+          "name": "idx_allocation_batch_id",
+          "columns": [
+            {
+              "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "transfer_allocations_transfer_proposal_id_transfer_proposals_id_fk": {
+          "name": "transfer_allocations_transfer_proposal_id_transfer_proposals_id_fk",
+          "tableFrom": "transfer_allocations",
+          "columnsFrom": [
+            "transfer_proposal_id"
+          ],
+          "tableTo": "transfer_proposals",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_allocations_batch_id_inventory_batches_id_fk": {
+          "name": "transfer_allocations_batch_id_inventory_batches_id_fk",
+          "tableFrom": "transfer_allocations",
+          "columnsFrom": [
+            "batch_id"
+          ],
+          "tableTo": "inventory_batches",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_allocations_medicine_id_medicines_id_fk": {
+          "name": "transfer_allocations_medicine_id_medicines_id_fk",
+          "tableFrom": "transfer_allocations",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_allocation_qty_pos": {
+          "name": "chk_allocation_qty_pos",
+          "value": "\"transfer_allocations\".\"allocated_quantity\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transfer_proposals": {
+      "name": "transfer_proposals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "proposal_code": {
+          "name": "proposal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_facility_id": {
+          "name": "source_facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_facility_id": {
+          "name": "destination_facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medicine_id": {
+          "name": "medicine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposed_quantity": {
+          "name": "proposed_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_quantity": {
+          "name": "approved_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "transfer_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "estimated_eta_minutes": {
+          "name": "estimated_eta_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_risk_before": {
+          "name": "destination_risk_before",
+          "type": "risk_level",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_remaining_inventory": {
+          "name": "source_remaining_inventory",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_coverage_after_days": {
+          "name": "destination_coverage_after_days",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expiry_risk_reduction_units": {
+          "name": "expiry_risk_reduction_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "priority_score": {
+          "name": "priority_score",
+          "type": "numeric(10, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_snapshot": {
+          "name": "original_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rejection_or_decision_reason": {
+          "name": "rejection_or_decision_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_user_id": {
+          "name": "decided_by_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_transfer_proposal_code": {
+          "name": "uq_transfer_proposal_code",
+          "columns": [
+            {
+              "expression": "proposal_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "uq_transfer_idempotency_key": {
+          "name": "uq_transfer_idempotency_key",
+          "columns": [
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_transfer_status": {
+          "name": "idx_transfer_status",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_transfer_destination_medicine": {
+          "name": "idx_transfer_destination_medicine",
+          "columns": [
+            {
+              "expression": "destination_facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "idx_transfer_source_medicine": {
+          "name": "idx_transfer_source_medicine",
+          "columns": [
+            {
+              "expression": "source_facility_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medicine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "transfer_proposals_source_facility_id_facilities_id_fk": {
+          "name": "transfer_proposals_source_facility_id_facilities_id_fk",
+          "tableFrom": "transfer_proposals",
+          "columnsFrom": [
+            "source_facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_proposals_destination_facility_id_facilities_id_fk": {
+          "name": "transfer_proposals_destination_facility_id_facilities_id_fk",
+          "tableFrom": "transfer_proposals",
+          "columnsFrom": [
+            "destination_facility_id"
+          ],
+          "tableTo": "facilities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_proposals_medicine_id_medicines_id_fk": {
+          "name": "transfer_proposals_medicine_id_medicines_id_fk",
+          "tableFrom": "transfer_proposals",
+          "columnsFrom": [
+            "medicine_id"
+          ],
+          "tableTo": "medicines",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_proposals_decided_by_user_id_users_id_fk": {
+          "name": "transfer_proposals_decided_by_user_id_users_id_fk",
+          "tableFrom": "transfer_proposals",
+          "columnsFrom": [
+            "decided_by_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_transfer_distinct_facilities": {
+          "name": "chk_transfer_distinct_facilities",
+          "value": "\"transfer_proposals\".\"source_facility_id\" <> \"transfer_proposals\".\"destination_facility_id\""
+        },
+        "chk_transfer_proposed_qty_pos": {
+          "name": "chk_transfer_proposed_qty_pos",
+          "value": "\"transfer_proposals\".\"proposed_quantity\" > 0"
+        },
+        "chk_transfer_approved_qty_pos": {
+          "name": "chk_transfer_approved_qty_pos",
+          "value": "\"transfer_proposals\".\"approved_quantity\" IS NULL OR \"transfer_proposals\".\"approved_quantity\" > 0"
+        },
+        "chk_transfer_eta_non_neg": {
+          "name": "chk_transfer_eta_non_neg",
+          "value": "\"transfer_proposals\".\"estimated_eta_minutes\" >= 0"
+        },
+        "chk_transfer_source_remaining_non_neg": {
+          "name": "chk_transfer_source_remaining_non_neg",
+          "value": "\"transfer_proposals\".\"source_remaining_inventory\" >= 0"
+        },
+        "chk_transfer_expiry_reduction_non_neg": {
+          "name": "chk_transfer_expiry_reduction_non_neg",
+          "value": "\"transfer_proposals\".\"expiry_risk_reduction_units\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "user_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ANALYST'"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_users_email": {
+          "name": "uq_users_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.data_confidence": {
+      "name": "data_confidence",
+      "schema": "public",
+      "values": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "public.expiry_window": {
+      "name": "expiry_window",
+      "schema": "public",
+      "values": [
+        "7d",
+        "30d",
+        "safe"
+      ]
+    },
+    "public.formulation": {
+      "name": "formulation",
+      "schema": "public",
+      "values": [
+        "tablet",
+        "capsule",
+        "vial",
+        "ampoule",
+        "syrup",
+        "inhaler",
+        "infusion_bag"
+      ]
+    },
+    "public.inventory_movement_type": {
+      "name": "inventory_movement_type",
+      "schema": "public",
+      "values": [
+        "demo_seed",
+        "receipt",
+        "consumption",
+        "reservation",
+        "release_reservation",
+        "transfer_out",
+        "transfer_in",
+        "adjustment"
+      ]
+    },
+    "public.procurement_status": {
+      "name": "procurement_status",
+      "schema": "public",
+      "values": [
+        "recommended",
+        "draft_generated"
+      ]
+    },
+    "public.procurement_urgency": {
+      "name": "procurement_urgency",
+      "schema": "public",
+      "values": [
+        "immediate",
+        "urgent",
+        "planned",
+        "none"
+      ]
+    },
+    "public.risk_level": {
+      "name": "risk_level",
+      "schema": "public",
+      "values": [
+        "critical",
+        "high",
+        "moderate",
+        "low"
+      ]
+    },
+    "public.route_source": {
+      "name": "route_source",
+      "schema": "public",
+      "values": [
+        "google_routes_api",
+        "simulated_fallback"
+      ]
+    },
+    "public.storage_requirement": {
+      "name": "storage_requirement",
+      "schema": "public",
+      "values": [
+        "ambient",
+        "refrigerated_2_8c",
+        "frozen_neg20c"
+      ]
+    },
+    "public.transfer_status": {
+      "name": "transfer_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "approved",
+        "modified",
+        "rejected"
+      ]
+    },
+    "public.user_role": {
+      "name": "user_role",
+      "schema": "public",
+      "values": [
+        "ADMIN",
+        "ANALYST"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --medrelay-navy: #0f2544;
+  --medrelay-navy-dark: #09182e;
+  --medrelay-teal: #0d9488;
+  --medrelay-teal-dark: #0f766e;
+  --medrelay-surface: #f4f7fb;
+}
+
+body {
+  background-color: var(--medrelay-surface);
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+}
+
+*:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+@media print {
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+}
