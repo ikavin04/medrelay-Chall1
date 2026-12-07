@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatCurrency } from "@/lib/currency";
+import { useUserRole } from "@/lib/use-user-role";
 
 interface ProcurementRow {
   id: number;
@@ -44,7 +45,7 @@ export default function ProcurementPage() {
     urgentCount: number;
   } | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [userRole, setUserRole] = useState<"ADMIN" | "ANALYST" | null>(null);
+  const userRole = useUserRole();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,10 +54,7 @@ export default function ProcurementPage() {
     setLoading(true);
     setError(null);
     try {
-      const [procRes, authRes] = await Promise.all([
-        fetch("/api/procurement", { cache: "no-store" }),
-        fetch("/api/auth", { cache: "no-store" }),
-      ]);
+      const procRes = await fetch("/api/procurement", { cache: "no-store" });
       if (!procRes.ok) {
         throw new Error("Failed to load procurement recommendations.");
       }
@@ -66,12 +64,6 @@ export default function ProcurementPage() {
       };
       setSummary(body.summary);
       setItems(body.items);
-      if (authRes.ok) {
-        const auth = (await authRes.json()) as {
-          user: { role: "ADMIN" | "ANALYST" } | null;
-        };
-        setUserRole(auth.user?.role ?? null);
-      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load procurement."
@@ -83,9 +75,6 @@ export default function ProcurementPage() {
 
   useEffect(() => {
     void loadData();
-    const onAuth = () => void loadData();
-    window.addEventListener("medrelay:auth-changed", onAuth);
-    return () => window.removeEventListener("medrelay:auth-changed", onAuth);
   }, [loadData]);
 
   async function handleGenerateDraft() {

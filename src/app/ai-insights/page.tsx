@@ -173,7 +173,7 @@ export default function AiInsightsPage() {
           </p>
 
           <div>
-            <h2 className="text-sm font-bold uppercase text-slate-500">
+            <h2 className="text-sm font-bold uppercase text-slate-600">
               Executive Summary
             </h2>
             <p className="mt-1 text-base font-medium text-[#0f2544]">
@@ -183,7 +183,7 @@ export default function AiInsightsPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-lg bg-slate-50 p-4">
-              <h3 className="text-xs font-bold uppercase text-slate-500">
+              <h3 className="text-xs font-bold uppercase text-slate-600">
                 Main Reason
               </h3>
               <p className="mt-1 text-sm text-slate-800">
@@ -191,7 +191,7 @@ export default function AiInsightsPage() {
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4">
-              <h3 className="text-xs font-bold uppercase text-slate-500">
+              <h3 className="text-xs font-bold uppercase text-slate-600">
                 Projected Impact
               </h3>
               <p className="mt-1 text-sm text-slate-800">{result.impact}</p>
@@ -205,7 +205,7 @@ export default function AiInsightsPage() {
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4">
-              <h3 className="text-xs font-bold uppercase text-slate-500">
+              <h3 className="text-xs font-bold uppercase text-slate-600">
                 Alternative Action
               </h3>
               <p className="mt-1 text-sm text-slate-800">
@@ -216,7 +216,7 @@ export default function AiInsightsPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <h3 className="text-xs font-bold uppercase text-slate-500">
+              <h3 className="text-xs font-bold uppercase text-slate-600">
                 Verified Supporting Facts
               </h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-700">
@@ -226,7 +226,7 @@ export default function AiInsightsPage() {
               </ul>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase text-slate-500">
+              <h3 className="text-xs font-bold uppercase text-slate-600">
                 Scope &amp; Limitations
               </h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-600">

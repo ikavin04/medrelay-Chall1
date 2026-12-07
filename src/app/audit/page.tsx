@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useUserRole } from "@/lib/use-user-role";
 
 interface AuditRecord {
   id: number;
@@ -34,7 +35,7 @@ interface MovementRecord {
 export default function AuditCenterPage() {
   const [audits, setAudits] = useState<AuditRecord[]>([]);
   const [movements, setMovements] = useState<MovementRecord[]>([]);
-  const [userRole, setUserRole] = useState<"ADMIN" | "ANALYST" | null>(null);
+  const userRole = useUserRole();
   const [resetBusy, setResetBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,10 +43,9 @@ export default function AuditCenterPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [auditRes, authRes] = await Promise.all([
-        fetch("/api/audit?page=1&pageSize=40", { cache: "no-store" }),
-        fetch("/api/auth", { cache: "no-store" }),
-      ]);
+      const auditRes = await fetch("/api/audit?page=1&pageSize=40", {
+        cache: "no-store",
+      });
       if (auditRes.ok) {
         const body = (await auditRes.json()) as {
           auditLogs: AuditRecord[];
@@ -54,12 +54,6 @@ export default function AuditCenterPage() {
         setAudits(body.auditLogs);
         setMovements(body.movements);
       }
-      if (authRes.ok) {
-        const auth = (await authRes.json()) as {
-          user: { role: "ADMIN" | "ANALYST" } | null;
-        };
-        setUserRole(auth.user?.role ?? null);
-      }
     } finally {
       setLoading(false);
     }
@@ -67,10 +61,7 @@ export default function AuditCenterPage() {
 
   useEffect(() => {
     void loadData();
-    const onAuth = () => void loadData();
-    window.addEventListener("medrelay:auth-changed", onAuth);
-    return () => window.removeEventListener("medrelay:auth-changed", onAuth);
-  }, [loadData]);
+  }, [loadData, userRole]);
 
   async function handleResetDemoData() {
     setResetBusy(true);

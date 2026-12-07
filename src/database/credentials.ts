@@ -55,6 +55,114 @@ export function resolveConfiguredDemoPasswords(
   };
 }
 
+async function syncSingleAccount(
+  tx: MedrelayTx,
+  target: TargetDemoAccount,
+  options: { writeAuditLog: boolean; revokeStaleSessions: boolean }
+): Promise<DemoCredentialSyncItem> {
+  if (!target.password) {
+    return {
+      email: target.email,
+      role: target.role,
+      status: "skipped",
+      sessionsRevoked: 0,
+    };
+  }
+
+  if (target.password.length < 8) {
+    throw new Error(
+      `Configured password for ${target.role} must be at least 8 characters long.`
+    );
+  }
+
+  const [existing] = await tx
+    .select()
+    .from(users)
+    .where(eq(users.email, target.email))
+    .limit(1);
+
+  if (!existing) {
+    const passwordHash = await hashPassword(target.password);
+    const [inserted] = await tx
+      .insert(users)
+      .values({
+        email: target.email,
+        fullName: target.fullName,
+        passwordHash,
+        role: target.role,
+        isActive: true,
+      })
+      .returning({ id: users.id, role: users.role });
+
+    if (options.writeAuditLog && inserted) {
+      await tx.insert(auditLogs).values({
+        entityType: "USER_CREDENTIAL_SYNC",
+        entityId: inserted.role,
+        action: "CREATE_DEMO_ACCOUNT",
+        actorUserId: inserted.id,
+        actorRole: inserted.role,
+        reason:
+          "Authorized server environment provisioning created scrypt-hashed account.",
+        previousState: null,
+        newState: { role: inserted.role },
+      });
+    }
+
+    return {
+      email: target.email,
+      role: target.role,
+      status: "created",
+      sessionsRevoked: 0,
+    };
+  }
+
+  if (await verifyPassword(target.password, existing.passwordHash)) {
+    return {
+      email: target.email,
+      role: existing.role,
+      status: "unchanged",
+      sessionsRevoked: 0,
+    };
+  }
+
+  const nextHash = await hashPassword(target.password);
+  await tx
+    .update(users)
+    .set({ passwordHash: nextHash })
+    .where(eq(users.id, existing.id));
+
+  let sessionsRevoked = 0;
+  if (options.revokeStaleSessions) {
+    const revoked = await tx
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, existing.id), isNull(sessions.revokedAt)))
+      .returning({ id: sessions.id });
+    sessionsRevoked = revoked.length;
+  }
+
+  if (options.writeAuditLog) {
+    await tx.insert(auditLogs).values({
+      entityType: "USER_CREDENTIAL_SYNC",
+      entityId: existing.role,
+      action: "SYNC_DEMO_PASSWORD",
+      actorUserId: existing.id,
+      actorRole: existing.role,
+      reason:
+        "Authorized server environment credential sync rotated scrypt password hash.",
+      previousState: null,
+      newState: { role: existing.role, sessionsRevoked },
+    });
+  }
+
+  return {
+    email: target.email,
+    role: existing.role,
+    status: "updated",
+    sessionsRevoked,
+  };
+}
+
 /**
  * Safely and idempotently creates or updates ADMIN and ANALYST password hashes
  * from server environment variables without modifying inventory, transfers,
@@ -87,9 +195,6 @@ export async function syncDemoUserCredentials(options?: {
     );
   }
 
-  const writeAuditLog = options?.writeAuditLog ?? true;
-  const revokeStaleSessions = options?.revokeStaleSessions ?? true;
-
   const targets: TargetDemoAccount[] = [
     {
       email: DEMO_ADMIN_EMAIL,
@@ -104,133 +209,18 @@ export async function syncDemoUserCredentials(options?: {
       password: analystPassword,
     },
   ];
+  const syncOpts = {
+    writeAuditLog: options?.writeAuditLog ?? true,
+    revokeStaleSessions: options?.revokeStaleSessions ?? true,
+  };
 
   const runSync = async (tx: MedrelayTx): Promise<DemoCredentialSyncResult> => {
     const accounts: DemoCredentialSyncItem[] = [];
-
     for (const target of targets) {
-      if (!target.password) {
-        accounts.push({
-          email: target.email,
-          role: target.role,
-          status: "skipped",
-          sessionsRevoked: 0,
-        });
-        continue;
-      }
-
-      if (target.password.length < 8) {
-        throw new Error(
-          `Configured password for ${target.role} must be at least 8 characters long.`
-        );
-      }
-
-      const [existing] = await tx
-        .select()
-        .from(users)
-        .where(eq(users.email, target.email))
-        .limit(1);
-
-      if (!existing) {
-        const passwordHash = await hashPassword(target.password);
-        const [inserted] = await tx
-          .insert(users)
-          .values({
-            email: target.email,
-            fullName: target.fullName,
-            passwordHash,
-            role: target.role,
-            isActive: true,
-          })
-          .returning({ id: users.id, role: users.role });
-
-        if (writeAuditLog && inserted) {
-          await tx.insert(auditLogs).values({
-            entityType: "USER_CREDENTIAL_SYNC",
-            entityId: inserted.role,
-            action: "CREATE_DEMO_ACCOUNT",
-            actorUserId: inserted.id,
-            actorRole: inserted.role,
-            reason:
-              "Authorized server environment provisioning created scrypt-hashed account.",
-            previousState: null,
-            newState: { role: inserted.role },
-          });
-        }
-
-        accounts.push({
-          email: target.email,
-          role: target.role,
-          status: "created",
-          sessionsRevoked: 0,
-        });
-        continue;
-      }
-
-      const matchesExisting = await verifyPassword(
-        target.password,
-        existing.passwordHash
-      );
-
-      if (matchesExisting) {
-        accounts.push({
-          email: target.email,
-          role: existing.role,
-          status: "unchanged",
-          sessionsRevoked: 0,
-        });
-        continue;
-      }
-
-      const nextHash = await hashPassword(target.password);
-      // Update password hash only, preserving existing id, role, fullName, and isActive
-      await tx
-        .update(users)
-        .set({ passwordHash: nextHash })
-        .where(eq(users.id, existing.id));
-
-      let sessionsRevoked = 0;
-      if (revokeStaleSessions) {
-        const revoked = await tx
-          .update(sessions)
-          .set({ revokedAt: new Date() })
-          .where(
-            and(eq(sessions.userId, existing.id), isNull(sessions.revokedAt))
-          )
-          .returning({ id: sessions.id });
-        sessionsRevoked = revoked.length;
-      }
-
-      if (writeAuditLog) {
-        await tx.insert(auditLogs).values({
-          entityType: "USER_CREDENTIAL_SYNC",
-          entityId: existing.role,
-          action: "SYNC_DEMO_PASSWORD",
-          actorUserId: existing.id,
-          actorRole: existing.role,
-          reason:
-            "Authorized server environment credential sync rotated scrypt password hash.",
-          previousState: null,
-          newState: {
-            role: existing.role,
-            sessionsRevoked,
-          },
-        });
-      }
-
-      accounts.push({
-        email: target.email,
-        role: existing.role,
-        status: "updated",
-        sessionsRevoked,
-      });
+      accounts.push(await syncSingleAccount(tx, target, syncOpts));
     }
-
     return { accounts };
   };
 
-  if (options?.tx) {
-    return runSync(options.tx);
-  }
-  return withDbTransaction(runSync);
+  return options?.tx ? runSync(options.tx) : withDbTransaction(runSync);
 }

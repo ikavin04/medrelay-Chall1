@@ -12,6 +12,42 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-duplicate-imports": "error",
+      eqeqeq: ["error", "always"],
+      "no-console": ["error", { allow: ["warn", "error"] }],
+      complexity: ["warn", 20],
+    },
+  },
+  {
+    files: [
+      "src/services/**/*.ts",
+      "src/forecasting/**/*.ts",
+      "src/redistribution/**/*.ts",
+      "src/procurement/**/*.ts",
+      "src/ai/**/*.ts",
+      "src/app/api/**/*.ts",
+      "src/lib/**/*.ts",
+    ],
+    rules: {
+      "max-lines-per-function": [
+        "warn",
+        { max: 140, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
+    files: ["src/database/*-cli.ts", "src/lib/logger.ts"],
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
     ignores: [
       ".next/**",
       "out/**",

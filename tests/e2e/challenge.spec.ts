@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+try {
+  process.loadEnvFile?.();
+} catch {
+  // Optional when running against external URL with explicit env vars
+}
+
 const ADMIN_EMAIL = "admin@medrelay.local";
 const ADMIN_PASS = process.env.DEMO_ADMIN_PASSWORD ?? "MedRelayAdmin!2026";
 const ANALYST_EMAIL = "analyst@medrelay.local";

@@ -24,13 +24,59 @@ import { getDefaultCurrencyCode } from "@/lib/currency";
 import { computeUsableQuantity } from "@/lib/inventory";
 import { getRejectedCandidatesSnapshot, getTodayIsoDate } from "@/services/pipeline";
 
-export async function getDashboardData(filters?: {
+interface DashboardFilters {
   facilityId?: number;
   medicineId?: number;
   severity?: "critical" | "high" | "moderate" | "low";
   dateFrom?: string;
   dateTo?: string;
-}) {
+}
+
+function matchesStockoutDashboardFilters(
+  s: typeof stockoutPredictions.$inferSelect,
+  filters?: DashboardFilters
+): boolean {
+  if (!filters) return true;
+  if (filters.facilityId && s.facilityId !== filters.facilityId) return false;
+  if (filters.medicineId && s.medicineId !== filters.medicineId) return false;
+  if (filters.severity && s.riskLevel !== filters.severity) return false;
+  if (
+    filters.dateFrom &&
+    s.projectedStockoutDate &&
+    s.projectedStockoutDate < filters.dateFrom
+  ) {
+    return false;
+  }
+  if (
+    filters.dateTo &&
+    s.projectedStockoutDate &&
+    s.projectedStockoutDate > filters.dateTo
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function matchesProposalDashboardFilters(
+  p: typeof transferProposals.$inferSelect,
+  filters?: DashboardFilters
+): boolean {
+  if (!filters) return true;
+  if (
+    filters.facilityId &&
+    p.sourceFacilityId !== filters.facilityId &&
+    p.destinationFacilityId !== filters.facilityId
+  ) {
+    return false;
+  }
+  if (filters.medicineId && p.medicineId !== filters.medicineId) return false;
+  if (filters.severity && p.destinationRiskBefore !== filters.severity) {
+    return false;
+  }
+  return true;
+}
+
+export async function getDashboardData(filters?: DashboardFilters) {
   const db = getDb();
   const currencyCode = getDefaultCurrencyCode();
 
@@ -52,7 +98,12 @@ export async function getDashboardData(filters?: {
     db
       .select()
       .from(auditLogs)
-      .where(notInArray(auditLogs.entityType, ["USER_SESSION", "USER_CREDENTIAL_SYNC"]))
+      .where(
+        notInArray(auditLogs.entityType, [
+          "USER_SESSION",
+          "USER_CREDENTIAL_SYNC",
+        ])
+      )
       .orderBy(desc(auditLogs.createdAt))
       .limit(12),
   ]);
@@ -60,49 +111,22 @@ export async function getDashboardData(filters?: {
   const facMap = new Map(allFacilities.map((f) => [f.id, f]));
   const medMap = new Map(allMedicines.map((m) => [m.id, m]));
 
-  const filteredStockouts = allStockouts.filter((s) => {
-    if (filters?.facilityId && s.facilityId !== filters.facilityId) return false;
-    if (filters?.medicineId && s.medicineId !== filters.medicineId) return false;
-    if (filters?.severity && s.riskLevel !== filters.severity) return false;
-    if (
-      filters?.dateFrom &&
-      s.projectedStockoutDate &&
-      s.projectedStockoutDate < filters.dateFrom
-    )
-      return false;
-    if (
-      filters?.dateTo &&
-      s.projectedStockoutDate &&
-      s.projectedStockoutDate > filters.dateTo
-    )
-      return false;
-    return true;
-  });
-
-  const filteredExpiry = allExpiry.filter((e) => {
-    if (filters?.facilityId && e.facilityId !== filters.facilityId) return false;
-    if (filters?.medicineId && e.medicineId !== filters.medicineId) return false;
-    return true;
-  });
-
-  const filteredProposals = allProposals.filter((p) => {
-    if (
-      filters?.facilityId &&
-      p.sourceFacilityId !== filters.facilityId &&
-      p.destinationFacilityId !== filters.facilityId
-    )
-      return false;
-    if (filters?.medicineId && p.medicineId !== filters.medicineId) return false;
-    if (filters?.severity && p.destinationRiskBefore !== filters.severity)
-      return false;
-    return true;
-  });
-
-  const filteredProc = allProcurement.filter((p) => {
-    if (filters?.facilityId && p.facilityId !== filters.facilityId) return false;
-    if (filters?.medicineId && p.medicineId !== filters.medicineId) return false;
-    return true;
-  });
+  const filteredStockouts = allStockouts.filter((s) =>
+    matchesStockoutDashboardFilters(s, filters)
+  );
+  const filteredExpiry = allExpiry.filter(
+    (e) =>
+      (!filters?.facilityId || e.facilityId === filters.facilityId) &&
+      (!filters?.medicineId || e.medicineId === filters.medicineId)
+  );
+  const filteredProposals = allProposals.filter((p) =>
+    matchesProposalDashboardFilters(p, filters)
+  );
+  const filteredProc = allProcurement.filter(
+    (p) =>
+      (!filters?.facilityId || p.facilityId === filters.facilityId) &&
+      (!filters?.medicineId || p.medicineId === filters.medicineId)
+  );
 
   const criticalAlerts = filteredStockouts.filter(
     (s) => s.riskLevel === "critical"
@@ -126,20 +150,13 @@ export async function getDashboardData(filters?: {
     0
   );
 
-  const riskBreakdown = [
-    { level: "critical", count: criticalAlerts.length },
-    { level: "high", count: highRiskItems.length },
-    {
-      level: "moderate",
-      count: filteredStockouts.filter((s) => s.riskLevel === "moderate").length,
-    },
-    {
-      level: "low",
-      count: filteredStockouts.filter((s) => s.riskLevel === "low").length,
-    },
-  ];
+  const riskBreakdown = (["critical", "high", "moderate", "low"] as const).map(
+    (level) => ({
+      level,
+      count: filteredStockouts.filter((s) => s.riskLevel === level).length,
+    })
+  );
 
-  // Challenge scenario highlight (Facility A + Medicine X)
   const facA = allFacilities.find((f) => f.code === "FAC-A");
   const facB = allFacilities.find((f) => f.code === "FAC-B");
   const medX = allMedicines.find((m) => m.sku === "MED-X");
@@ -168,7 +185,8 @@ export async function getDashboardData(filters?: {
       highRiskMedicineCount: highRiskItems.length,
       approachingExpiryBatches: approachingExpiry.length,
       availableRedistributionOpportunities: pendingTransfers.length,
-      estimatedProcurementWithoutTransfer: Math.round(totalProcWithout * 100) / 100,
+      estimatedProcurementWithoutTransfer:
+        Math.round(totalProcWithout * 100) / 100,
       estimatedProcurementAfterTransfer: Math.round(totalProcAfter * 100) / 100,
     },
     riskBreakdown,
@@ -575,6 +593,58 @@ export async function getExpiryIntelligenceData(params?: {
   };
 }
 
+function facilitySummary(fac?: typeof facilities.$inferSelect) {
+  return fac ? { code: fac.code, name: fac.name } : { code: "", name: "" };
+}
+
+function medicineSummary(med?: typeof medicines.$inferSelect) {
+  if (!med) {
+    return {
+      sku: "",
+      name: "",
+      strength: "",
+      formulation: "",
+      storageRequirement: "ambient" as const,
+    };
+  }
+  return {
+    sku: med.sku,
+    name: med.name,
+    strength: med.strength,
+    formulation: med.formulation,
+    storageRequirement: med.storageRequirement,
+  };
+}
+
+function formatRedistributionProposalRow(
+  p: typeof transferProposals.$inferSelect,
+  facMap: Map<number, typeof facilities.$inferSelect>,
+  medMap: Map<number, typeof medicines.$inferSelect>,
+  allocsByProposal: Map<number, Array<typeof transferAllocations.$inferSelect>>
+) {
+  const src = facilitySummary(facMap.get(p.sourceFacilityId));
+  const dst = facilitySummary(facMap.get(p.destinationFacilityId));
+  const med = medicineSummary(medMap.get(p.medicineId));
+  const snap = p.originalSnapshot as { explanation?: string } | null;
+
+  return {
+    ...p,
+    destinationCoverageAfterDays: Number(p.destinationCoverageAfterDays),
+    priorityScore: Number(p.priorityScore),
+    sourceFacilityCode: src.code,
+    sourceFacilityName: src.name,
+    destinationFacilityCode: dst.code,
+    destinationFacilityName: dst.name,
+    medicineSku: med.sku,
+    medicineName: med.name,
+    medicineStrength: med.strength,
+    medicineFormulation: med.formulation,
+    storageRequirement: med.storageRequirement,
+    explanation: snap?.explanation ?? "",
+    allocations: allocsByProposal.get(p.id) ?? [],
+  };
+}
+
 export async function getRedistributionPlannerData(params?: {
   status?: "pending" | "approved" | "modified" | "rejected";
   medicineId?: number;
@@ -599,32 +669,43 @@ export async function getRedistributionPlannerData(params?: {
     return true;
   });
 
-  const proposals = filtered.map((p) => {
-    const allocs = allocsByProposal.get(p.id) ?? [];
-    const snap = p.originalSnapshot as { explanation?: string } | null;
-    return {
-      ...p,
-      destinationCoverageAfterDays: Number(p.destinationCoverageAfterDays),
-      priorityScore: Number(p.priorityScore),
-      sourceFacilityCode: facMap.get(p.sourceFacilityId)?.code ?? "",
-      sourceFacilityName: facMap.get(p.sourceFacilityId)?.name ?? "",
-      destinationFacilityCode: facMap.get(p.destinationFacilityId)?.code ?? "",
-      destinationFacilityName: facMap.get(p.destinationFacilityId)?.name ?? "",
-      medicineSku: medMap.get(p.medicineId)?.sku ?? "",
-      medicineName: medMap.get(p.medicineId)?.name ?? "",
-      medicineStrength: medMap.get(p.medicineId)?.strength ?? "",
-      medicineFormulation: medMap.get(p.medicineId)?.formulation ?? "",
-      storageRequirement: medMap.get(p.medicineId)?.storageRequirement ?? "ambient",
-      explanation: snap?.explanation ?? "",
-      allocations: allocs,
-    };
-  });
+  const proposals = filtered.map((p) =>
+    formatRedistributionProposalRow(p, facMap, medMap, allocsByProposal)
+  );
 
   return {
     proposals,
     rejectedCandidates: rejectedCandidates.slice(0, 40),
     algorithmNote:
       "Deterministic greedy FEFO matching heuristic (prioritizes urgency, expiry mitigation, donor safety reserve, storage compatibility, and route ETA). Transfer proposals never move inventory until explicitly approved by an authorized ADMIN.",
+  };
+}
+
+function formatProcurementPlannerRow(
+  p: typeof procurementRecommendations.$inferSelect,
+  fac: typeof facilities.$inferSelect | undefined,
+  med: typeof medicines.$inferSelect | undefined,
+  sup: typeof suppliers.$inferSelect | undefined
+) {
+  const costWithout = Number(p.estimatedCostWithoutTransfer);
+  const costAfter = Number(p.estimatedCostAfterTransfer);
+  return {
+    ...p,
+    facilityCode: fac?.code ?? "",
+    facilityName: fac?.name ?? "",
+    medicineSku: med?.sku ?? "",
+    medicineName: med?.name ?? "",
+    supplierName: sup?.name ?? "",
+    leadTimeDays: sup?.leadTimeDays ?? 0,
+    minOrderQuantity: sup?.minOrderQuantity ?? 0,
+    packSize: sup?.packSize ?? 1,
+    unitPrice: sup ? Number(sup.unitPrice) : 0,
+    forecastDailyDemand: Number(p.forecastDailyDemand),
+    leadTimeDemand: Number(p.leadTimeDemand),
+    estimatedCostWithoutTransfer: costWithout,
+    estimatedCostAfterTransfer: costAfter,
+    estimatedSavings:
+      Math.round(Math.max(0, costWithout - costAfter) * 100) / 100,
   };
 }
 
@@ -644,48 +725,32 @@ export async function getProcurementPlannerData(params?: {
   const facMap = new Map(allFacilities.map((f) => [f.id, f]));
   const medMap = new Map(allMedicines.map((m) => [m.id, m]));
   const supMap = new Map(allSuppliers.map((s) => [s.id, s]));
+  const urgencyRank = { immediate: 0, urgent: 1, planned: 2, none: 3 } as const;
 
   const items = allProc
-    .filter((p) => {
-      if (params?.facilityId && p.facilityId !== params.facilityId) return false;
-      if (params?.medicineId && p.medicineId !== params.medicineId) return false;
-      if (params?.urgency && p.urgency !== params.urgency) return false;
-      return (
-        p.recommendedQuantityWithoutTransfer > 0 ||
-        p.recommendedQuantityAfterTransfer > 0 ||
-        p.approvedRedistributionInUnits > 0
-      );
-    })
-    .sort((a, b) => {
-      const rank = { immediate: 0, urgent: 1, planned: 2, none: 3 };
-      return (
-        rank[a.urgency] - rank[b.urgency] ||
+    .filter(
+      (p) =>
+        (!params?.facilityId || p.facilityId === params.facilityId) &&
+        (!params?.medicineId || p.medicineId === params.medicineId) &&
+        (!params?.urgency || p.urgency === params.urgency) &&
+        (p.recommendedQuantityWithoutTransfer > 0 ||
+          p.recommendedQuantityAfterTransfer > 0 ||
+          p.approvedRedistributionInUnits > 0)
+    )
+    .sort(
+      (a, b) =>
+        urgencyRank[a.urgency] - urgencyRank[b.urgency] ||
         b.recommendedQuantityWithoutTransfer -
           a.recommendedQuantityWithoutTransfer
-      );
-    })
-    .map((p) => {
-      const sup = supMap.get(p.supplierId);
-      const costWithout = Number(p.estimatedCostWithoutTransfer);
-      const costAfter = Number(p.estimatedCostAfterTransfer);
-      return {
-        ...p,
-        facilityCode: facMap.get(p.facilityId)?.code ?? "",
-        facilityName: facMap.get(p.facilityId)?.name ?? "",
-        medicineSku: medMap.get(p.medicineId)?.sku ?? "",
-        medicineName: medMap.get(p.medicineId)?.name ?? "",
-        supplierName: sup?.name ?? "",
-        leadTimeDays: sup?.leadTimeDays ?? 0,
-        minOrderQuantity: sup?.minOrderQuantity ?? 0,
-        packSize: sup?.packSize ?? 1,
-        unitPrice: sup ? Number(sup.unitPrice) : 0,
-        forecastDailyDemand: Number(p.forecastDailyDemand),
-        leadTimeDemand: Number(p.leadTimeDemand),
-        estimatedCostWithoutTransfer: costWithout,
-        estimatedCostAfterTransfer: costAfter,
-        estimatedSavings: Math.round(Math.max(0, costWithout - costAfter) * 100) / 100,
-      };
-    });
+    )
+    .map((p) =>
+      formatProcurementPlannerRow(
+        p,
+        facMap.get(p.facilityId),
+        medMap.get(p.medicineId),
+        supMap.get(p.supplierId)
+      )
+    );
 
   const totalWithout = items.reduce(
     (s, i) => s + i.estimatedCostWithoutTransfer,
@@ -778,6 +843,34 @@ export async function getSupplyNetworkMapData() {
   return { nodes, links };
 }
 
+type AuditUserSummary = {
+  id: number;
+  email: string;
+  fullName: string;
+  role: "ADMIN" | "ANALYST";
+};
+
+function resolvePublicSafeActor(
+  actorUserId: number | null,
+  actorRole: string | null,
+  includeActorDetails: boolean,
+  userMap: Map<number, AuditUserSummary>
+): { actorUserId: number | null; actorEmail: string | null; actorName: string } {
+  if (!includeActorDetails) {
+    return {
+      actorUserId: null,
+      actorEmail: null,
+      actorName: actorRole ? `Authorized ${actorRole}` : "System Engine",
+    };
+  }
+  const user = actorUserId ? userMap.get(actorUserId) : undefined;
+  return {
+    actorUserId,
+    actorEmail: actorUserId ? (user?.email ?? "system") : null,
+    actorName: actorUserId ? (user?.fullName ?? "System") : "System Engine",
+  };
+}
+
 export async function getAuditCenterData(
   page = 1,
   pageSize = 30,
@@ -819,7 +912,7 @@ export async function getAuditCenterData(
             role: users.role,
           })
           .from(users)
-      : Promise.resolve([]),
+      : Promise.resolve([] as AuditUserSummary[]),
     db.select().from(facilities),
     db.select().from(medicines),
   ]);
@@ -831,30 +924,29 @@ export async function getAuditCenterData(
   const total = Number(totalCountRows[0]?.total ?? 0);
   const pagedAudits = pagedAuditsRaw.map((a) => ({
     ...a,
-    actorUserId: includeActorDetails ? a.actorUserId : null,
-    actorEmail:
-      includeActorDetails && a.actorUserId
-        ? (userMap.get(a.actorUserId)?.email ?? "system")
-        : null,
-    actorName: includeActorDetails
-      ? a.actorUserId
-        ? (userMap.get(a.actorUserId)?.fullName ?? "System")
-        : "System Engine"
-      : a.actorRole
-        ? `Authorized ${a.actorRole}`
-        : "System Engine",
+    ...resolvePublicSafeActor(
+      a.actorUserId,
+      a.actorRole,
+      includeActorDetails,
+      userMap
+    ),
   }));
 
-  const movements = allMovements.map((m) => ({
-    ...m,
-    facilityCode: facMap.get(m.facilityId)?.code ?? "",
-    medicineSku: medMap.get(m.medicineId)?.sku ?? "",
-    actorUserId: includeActorDetails ? m.actorUserId : null,
-    actorEmail:
-      includeActorDetails && m.actorUserId
-        ? (userMap.get(m.actorUserId)?.email ?? "system")
-        : null,
-  }));
+  const movements = allMovements.map((m) => {
+    const safeActor = resolvePublicSafeActor(
+      m.actorUserId,
+      null,
+      includeActorDetails,
+      userMap
+    );
+    return {
+      ...m,
+      facilityCode: facMap.get(m.facilityId)?.code ?? "",
+      medicineSku: medMap.get(m.medicineId)?.sku ?? "",
+      actorUserId: safeActor.actorUserId,
+      actorEmail: safeActor.actorEmail,
+    };
+  });
 
   return {
     auditLogs: pagedAudits,

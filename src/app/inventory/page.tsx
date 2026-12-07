@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface BatchItem {
@@ -43,41 +43,54 @@ export default function InventoryPage() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        pageSize: "15",
-      });
-      if (search.trim()) params.set("search", search.trim());
-      if (facilityId) params.set("facilityId", facilityId);
+  const loadData = useCallback(
+    async (signal?: AbortSignal) => {
+      const seq = ++requestSeqRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "15",
+        });
+        if (search.trim()) params.set("search", search.trim());
+        if (facilityId) params.set("facilityId", facilityId);
 
-      const res = await fetch(`/api/medicines?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        throw new Error("Failed to load medicine inventory.");
+        const res = await fetch(`/api/medicines?${params.toString()}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error("Failed to load medicine inventory.");
+        }
+        const body = (await res.json()) as {
+          items: MedicineRow[];
+          pagination: { totalPages: number };
+        };
+        if (seq !== requestSeqRef.current) return;
+        setItems(body.items);
+        setTotalPages(body.pagination.totalPages);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (seq !== requestSeqRef.current) return;
+        setError(
+          err instanceof Error ? err.message : "Failed to load inventory."
+        );
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
-      const body = (await res.json()) as {
-        items: MedicineRow[];
-        pagination: { totalPages: number };
-      };
-      setItems(body.items);
-      setTotalPages(body.pagination.totalPages);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load inventory."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, facilityId]);
+    },
+    [page, search, facilityId]
+  );
 
   useEffect(() => {
-    void loadData();
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   useEffect(() => {
@@ -218,6 +231,8 @@ export default function InventoryPage() {
                       <td className="px-4 py-3">
                         <button
                           type="button"
+                          aria-expanded={expandedId === m.id}
+                          aria-label={`${expandedId === m.id ? "Hide" : "View"} ${m.batches.length} batches for ${m.name}`}
                           onClick={() =>
                             setExpandedId(expandedId === m.id ? null : m.id)
                           }

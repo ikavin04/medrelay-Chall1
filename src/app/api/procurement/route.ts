@@ -5,6 +5,7 @@ import {
   apiJson,
   apiOptions,
   enforceRateLimit,
+  parseBoundedJson,
   requireAuthorizedUser,
 } from "@/lib/api-helpers";
 import { logError } from "@/lib/logger";
@@ -65,14 +66,10 @@ export async function POST(request: NextRequest) {
   const rateErr = enforceRateLimit(request, "procurement_draft", 20, 60_000);
   if (rateErr) return rateErr;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiJson(request, { error: "Invalid JSON payload." }, 400);
-  }
+  const bounded = await parseBoundedJson(request, 8192);
+  if (!bounded.ok) return bounded.response;
 
-  const parsed = procurementDraftInputSchema.safeParse(body);
+  const parsed = procurementDraftInputSchema.safeParse(bounded.data);
   if (!parsed.success) {
     return apiJson(
       request,

@@ -489,7 +489,7 @@ export default function CommandCenterPage() {
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                  <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-600">
                     <th className="py-2 pr-3">Timestamp</th>
                     <th className="py-2 pr-3">Action</th>
                     <th className="py-2 pr-3">Entity</th>
@@ -500,7 +500,7 @@ export default function CommandCenterPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.recentDecisions.map((d) => (
                     <tr key={d.id}>
-                      <td className="py-2 pr-3 font-mono text-xs text-slate-500">
+                      <td className="py-2 pr-3 font-mono text-xs text-slate-600">
                         {new Date(d.createdAt).toLocaleString()}
                       </td>
                       <td className="py-2 pr-3 font-semibold text-[#0f2544]">
@@ -549,11 +549,11 @@ function KpiCard({
     <div
       className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${accent}`}
     >
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
         {label}
       </p>
       <p className="mt-2 text-2xl font-bold text-[#0f2544]">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{hint}</p>
+      <p className="mt-1 text-xs text-slate-600">{hint}</p>
     </div>
   );
 }

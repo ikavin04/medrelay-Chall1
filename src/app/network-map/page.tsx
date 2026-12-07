@@ -7,22 +7,20 @@ import {
   type MapNode,
   SupplyMapCanvas,
 } from "@/components/SupplyMapCanvas";
+import { useUserRole } from "@/lib/use-user-role";
 
 export default function NetworkMapPage() {
   const [nodes, setNodes] = useState<MapNode[]>([]);
   const [links, setLinks] = useState<MapLink[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [userRole, setUserRole] = useState<"ADMIN" | "ANALYST" | null>(null);
+  const userRole = useUserRole();
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadMap = useCallback(async () => {
     setError(null);
     try {
-      const [routeRes, authRes] = await Promise.all([
-        fetch("/api/routes", { cache: "no-store" }),
-        fetch("/api/auth", { cache: "no-store" }),
-      ]);
+      const routeRes = await fetch("/api/routes", { cache: "no-store" });
       if (!routeRes.ok) {
         throw new Error("Failed to load supply network map routes.");
       }
@@ -33,12 +31,6 @@ export default function NetworkMapPage() {
       setNodes(body.nodes);
       setLinks(body.links);
       setSelectedId((prev) => prev ?? body.nodes[0]?.id ?? null);
-      if (authRes.ok) {
-        const auth = (await authRes.json()) as {
-          user: { role: "ADMIN" | "ANALYST" } | null;
-        };
-        setUserRole(auth.user?.role ?? null);
-      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load network map."

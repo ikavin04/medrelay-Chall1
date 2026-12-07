@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 export interface SessionUser {
   userId: number;
@@ -52,6 +52,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    lastTriggerRef.current?.focus();
+  }, []);
+
+  const openAuthModal = useCallback(() => {
+    lastTriggerRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setAuthModalOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (authModalOpen) {
+      emailInputRef.current?.focus();
+    }
+  }, [authModalOpen]);
+
+  useEffect(() => {
+    if (!authModalOpen && !mobileOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (authModalOpen) closeAuthModal();
+        else if (mobileOpen) setMobileOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authModalOpen, mobileOpen, closeAuthModal]);
 
   const loadSession = useCallback(async () => {
     try {
@@ -117,6 +150,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to main content
       </a>
+
+      {/* Mobile drawer backdrop */}
+      {mobileOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
+        />
+      )}
 
       {/* Sidebar */}
       <aside
@@ -196,7 +238,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
+                onClick={openAuthModal}
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 font-semibold text-white hover:bg-teal-700"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
@@ -236,7 +278,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ) : (
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
+                  onClick={openAuthModal}
                   className="rounded-md border border-teal-700 px-3 py-1.5 font-semibold text-teal-800 hover:bg-teal-50"
                 >
                   Admin / Analyst Sign In
@@ -266,7 +308,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </h2>
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(false)}
+                onClick={closeAuthModal}
                 aria-label="Close sign in dialog"
                 className="rounded p-1 text-slate-500 hover:bg-slate-100"
               >
@@ -283,6 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Email Address
                 </label>
                 <input
+                  ref={emailInputRef}
                   id="login-email"
                   type="email"
                   required
@@ -332,7 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(false)}
+                  onClick={closeAuthModal}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel

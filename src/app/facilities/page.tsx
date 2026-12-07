@@ -108,7 +108,7 @@ export default function FacilitiesPage() {
                     {f.code}
                   </span>
                   <h2 className="text-base font-bold text-[#0f2544]">{f.name}</h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     {f.facilityType} · {f.region}
                   </p>
                 </div>
@@ -120,32 +120,32 @@ export default function FacilitiesPage() {
 
               <dl className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
                 <div>
-                  <dt className="text-slate-500">Usable / On-Hand</dt>
+                  <dt className="text-slate-600">Usable / On-Hand</dt>
                   <dd className="font-bold text-[#0f2544]">
                     {f.totalUsable} / {f.totalOnHand}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Reserved / Incoming</dt>
+                  <dt className="text-slate-600">Reserved / Incoming</dt>
                   <dd className="font-semibold text-slate-700">
                     {f.totalReserved} / {f.totalIncoming}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">SKUs / Batches</dt>
+                  <dt className="text-slate-600">SKUs / Batches</dt>
                   <dd className="font-semibold text-slate-700">
                     {f.skusMonitored} / {f.batchCount}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Critical / Expiring</dt>
+                  <dt className="text-slate-600">Critical / Expiring</dt>
                   <dd className="font-semibold text-red-700">
                     {f.criticalCount} crit · {f.expiringSoonCount} exp
                   </dd>
                 </div>
               </dl>
 
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-slate-600">
                 Capacity: {f.storageCapacityUnits.toLocaleString()} units ·
                 Lead: {f.contactRole}
               </p>

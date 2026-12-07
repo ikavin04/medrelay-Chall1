@@ -109,7 +109,7 @@ const EXTRA_MEDICINE_NAMES: Array<{
   { name: "Oseltamivir Phosphate", generic: "Oseltamivir", strength: "75mg", formulation: "capsule", storage: "ambient", cost: 68 },
   { name: "Oral Rehydration Salts", generic: "ORS WHO Formula", strength: "20.5g", formulation: "syrup", storage: "ambient", cost: 19 },
   { name: "Pediatric Amoxicillin Suspension", generic: "Amoxicillin", strength: "250mg/5ml", formulation: "syrup", storage: "refrigerated_2_8c", cost: 64 },
-  { sku: undefined as never, name: "Tetanus Toxoid Vaccine", generic: "Tetanus Toxoid", strength: "0.5ml", formulation: "vial", storage: "refrigerated_2_8c", cost: 55 } as never,
+  { name: "Tetanus Toxoid Vaccine", generic: "Tetanus Toxoid", strength: "0.5ml", formulation: "vial", storage: "refrigerated_2_8c", cost: 55 },
   { name: "Rabies Vaccine Purified", generic: "Rabies Antigen", strength: "2.5IU", formulation: "vial", storage: "refrigerated_2_8c", cost: 390 },
   { name: "Hepatitis B Vaccine", generic: "HBsAg Recombinant", strength: "20mcg/ml", formulation: "vial", storage: "refrigerated_2_8c", cost: 185 },
   { name: "Enoxaparin Prefilled", generic: "Enoxaparin", strength: "40mg/0.4ml", formulation: "ampoule", storage: "ambient", cost: 410 },
@@ -161,6 +161,95 @@ export interface SeedResult {
   stockoutPredictionsCount: number;
   transferProposalsCount: number;
   procurementCount: number;
+}
+
+function populateRemainingSeedPairs(params: {
+  insertedMedicines: Array<typeof medicines.$inferSelect>;
+  insertedFacilities: Array<typeof facilities.$inferSelect>;
+  referenceDate: string;
+  rand: () => number;
+  batchRows: Array<typeof inventoryBatches.$inferInsert>;
+  add90dPattern: (
+    facilityId: number,
+    medicineId: number,
+    dailyPattern: number[],
+    days?: number
+  ) => void;
+}) {
+  const {
+    insertedMedicines,
+    insertedFacilities,
+    referenceDate,
+    rand,
+    batchRows,
+    add90dPattern,
+  } = params;
+
+  for (let mIdx = 3; mIdx < insertedMedicines.length; mIdx++) {
+    const med = insertedMedicines[mIdx]!;
+    const selectedFacIndices = new Set<number>([
+      mIdx % 12,
+      (mIdx + 2) % 12,
+      (mIdx + 5) % 12,
+      (mIdx + 8) % 12,
+    ]);
+
+    let roleCounter = 0;
+    for (const fIdx of selectedFacIndices) {
+      const fac = insertedFacilities[fIdx]!;
+      if (med.storageRequirement !== "ambient" && !fac.hasColdChain) {
+        continue;
+      }
+
+      const role = roleCounter++;
+      const baseDemand = 1 + Math.floor(rand() * 5);
+      const onHand = computeSeedOnHand(role, baseDemand, mIdx);
+      const reserved = role === 1 ? Math.min(5, Math.floor(onHand * 0.05)) : 0;
+      const incoming = role === 0 && mIdx % 4 === 0 ? 15 : 0;
+
+      if (mIdx === 46 && role === 3) {
+        add90dPattern(fac.id, med.id, [0]);
+      } else if (mIdx === 47 && role === 0) {
+        add90dPattern(fac.id, med.id, [2, 3, 2, 1, 2], 5);
+      } else {
+        add90dPattern(fac.id, med.id, [
+          baseDemand,
+          Math.max(0, baseDemand - 1),
+          baseDemand + (rand() > 0.65 ? 1 : 0),
+          baseDemand,
+        ]);
+      }
+
+      const expDays =
+        role === 2
+          ? 6 + (mIdx % 18)
+          : 60 + ((mIdx * 13 + role * 19) % 180);
+
+      batchRows.push({
+        batchNumber: `B-${med.sku.replace("MED-", "")}-${fac.code.replace("FAC-", "")}-1`,
+        facilityId: fac.id,
+        medicineId: med.id,
+        strength: med.strength,
+        formulation: med.formulation,
+        storageRequirement: med.storageRequirement,
+        onHandQuantity: onHand,
+        reservedQuantity: reserved,
+        confirmedIncomingQuantity: incoming,
+        expiryDate: addDaysToIsoDate(referenceDate, expDays),
+      });
+    }
+  }
+}
+
+function computeSeedOnHand(
+  role: number,
+  baseDemand: number,
+  mIdx: number
+): number {
+  if (role === 0) return Math.max(3, baseDemand * (3 + (mIdx % 3)));
+  if (role === 1) return baseDemand * 38 + 20;
+  if (role === 2) return baseDemand * 28 + 15;
+  return baseDemand * 16;
 }
 
 /**
@@ -481,71 +570,14 @@ export async function resetAndSeedSyntheticDataset(options?: {
     add90dPattern(facK.id, medX.id, [1, 0, 1, 1]);
 
     // ---- Remaining 45 medicines across 12 facilities ----
-    for (let mIdx = 3; mIdx < insertedMedicines.length; mIdx++) {
-      const med = insertedMedicines[mIdx]!;
-      // Assign 4 facilities per medicine deterministically so all 12 facilities & 48 medicines are populated
-      const selectedFacIndices = new Set<number>([
-        mIdx % 12,
-        (mIdx + 2) % 12,
-        (mIdx + 5) % 12,
-        (mIdx + 8) % 12,
-      ]);
-
-      let roleCounter = 0;
-      for (const fIdx of selectedFacIndices) {
-        const fac = insertedFacilities[fIdx]!;
-        if (med.storageRequirement !== "ambient" && !fac.hasColdChain) {
-          continue;
-        }
-
-        const role = roleCounter++;
-        // role 0 = shortage/watch, role 1 = healthy/surplus, role 2 = near-expiry surplus, role 3 = balanced
-        const baseDemand = 1 + Math.floor(rand() * 5);
-        const onHand =
-          role === 0
-            ? Math.max(3, baseDemand * (3 + (mIdx % 3)))
-            : role === 1
-              ? baseDemand * 38 + 20
-              : role === 2
-                ? baseDemand * 28 + 15
-                : baseDemand * 16;
-        const reserved = role === 1 ? Math.min(5, Math.floor(onHand * 0.05)) : 0;
-        const incoming = role === 0 && mIdx % 4 === 0 ? 15 : 0;
-
-        // Edge cases for zero demand and short history on specific SKUs
-        if (mIdx === 46 && role === 3) {
-          add90dPattern(fac.id, med.id, [0]); // Zero-consumption SKU
-        } else if (mIdx === 47 && role === 0) {
-          add90dPattern(fac.id, med.id, [2, 3, 2, 1, 2], 5); // Short 5-day history
-        } else {
-          const pattern = [
-            baseDemand,
-            Math.max(0, baseDemand - 1),
-            baseDemand + (rand() > 0.65 ? 1 : 0),
-            baseDemand,
-          ];
-          add90dPattern(fac.id, med.id, pattern);
-        }
-
-        const expDays =
-          role === 2
-            ? 6 + (mIdx % 18) // Mix of <=7d and <=30d near-expiry batches
-            : 60 + ((mIdx * 13 + role * 19) % 180);
-
-        batchRows.push({
-          batchNumber: `B-${med.sku.replace("MED-", "")}-${fac.code.replace("FAC-", "")}-1`,
-          facilityId: fac.id,
-          medicineId: med.id,
-          strength: med.strength,
-          formulation: med.formulation,
-          storageRequirement: med.storageRequirement,
-          onHandQuantity: onHand,
-          reservedQuantity: reserved,
-          confirmedIncomingQuantity: incoming,
-          expiryDate: addDaysToIsoDate(referenceDate, expDays),
-        });
-      }
-    }
+    populateRemainingSeedPairs({
+      insertedMedicines,
+      insertedFacilities,
+      referenceDate,
+      rand,
+      batchRows,
+      add90dPattern,
+    });
 
     const insertedBatches = await tx
       .insert(inventoryBatches)

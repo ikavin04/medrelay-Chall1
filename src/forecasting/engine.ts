@@ -1,5 +1,6 @@
 import {
   type DailyConsumptionPoint,
+  type DataConfidence,
   DEFAULT_RISK_THRESHOLDS,
   type ForecastInput,
   type ForecastResult,
@@ -7,6 +8,7 @@ import {
   type HoldoutEvaluationResult,
   type InventoryProjectionPoint,
   type RiskLevel,
+  type RiskThresholds,
 } from "@/forecasting/types";
 
 export class WeightedMovingAverageStrategy implements ForecastStrategy {
@@ -76,6 +78,132 @@ function validateForecastInput(input: ForecastInput): void {
   }
 }
 
+function classifyStockoutRisk(params: {
+  usableInventory: number;
+  forecastDailyDemand: number;
+  leadTimeDemandUnits: number;
+  safetyStockUnits: number;
+  reorderPoint: number;
+  referenceDate: string;
+  thresholds: RiskThresholds;
+}): {
+  daysOfCoverage: number | null;
+  projectedStockoutDate: string | null;
+  riskLevel: RiskLevel;
+  reasons: string[];
+} {
+  const { usableInventory, forecastDailyDemand, reorderPoint, thresholds } =
+    params;
+  const reasons: string[] = [];
+
+  if (forecastDailyDemand <= 0) {
+    const isDepleted = usableInventory === 0;
+    reasons.push(
+      isDepleted
+        ? "Usable inventory is 0 units, though 7-day and 28-day demand are currently zero."
+        : "Forecasted daily demand is 0 units/day; no stockout date is projected."
+    );
+    return {
+      daysOfCoverage: null,
+      projectedStockoutDate: null,
+      riskLevel: isDepleted ? "moderate" : "low",
+      reasons,
+    };
+  }
+
+  const daysOfCoverage = roundTo(usableInventory / forecastDailyDemand, 2);
+  const projectedStockoutDate = addDaysToIsoDate(
+    params.referenceDate,
+    Math.floor(daysOfCoverage)
+  );
+
+  let riskLevel: RiskLevel = "low";
+  if (daysOfCoverage <= thresholds.criticalMaxDays) {
+    riskLevel = "critical";
+    reasons.push(
+      `Usable stock (${usableInventory} units) covers ${daysOfCoverage.toFixed(1)} days at ${forecastDailyDemand.toFixed(2)} units/day, below critical threshold (${thresholds.criticalMaxDays} days).`
+    );
+  } else if (daysOfCoverage <= thresholds.highMaxDays) {
+    riskLevel = "high";
+    reasons.push(
+      `Usable stock covers ${daysOfCoverage.toFixed(1)} days, within high-risk threshold (${thresholds.highMaxDays} days).`
+    );
+  } else if (daysOfCoverage <= thresholds.moderateMaxDays) {
+    riskLevel = "moderate";
+    reasons.push(
+      `Usable stock covers ${daysOfCoverage.toFixed(1)} days, within moderate watch threshold (${thresholds.moderateMaxDays} days).`
+    );
+  } else {
+    reasons.push(
+      `Usable stock covers ${daysOfCoverage.toFixed(1)} days, above ${thresholds.moderateMaxDays}-day threshold.`
+    );
+  }
+
+  if (usableInventory <= reorderPoint) {
+    reasons.push(
+      `Usable inventory (${usableInventory}) is at or below reorder point (${reorderPoint} units = ${params.leadTimeDemandUnits} lead-time + ${params.safetyStockUnits} safety stock).`
+    );
+  }
+
+  return { daysOfCoverage, projectedStockoutDate, riskLevel, reasons };
+}
+
+function evaluateDataConfidence(params: {
+  observations28d: number;
+  dataCompleteness: number;
+  demandVariabilityCv: number;
+  suddenSpikeDetected: boolean;
+}): {
+  dataConfidence: DataConfidence;
+  confidenceRationale: string;
+  extraReason?: string;
+} {
+  const {
+    observations28d,
+    dataCompleteness,
+    demandVariabilityCv,
+    suddenSpikeDetected,
+  } = params;
+
+  if (observations28d < 14 || dataCompleteness < 0.5) {
+    const msg = `Insufficient recent history: only ${observations28d}/28 daily observations available.`;
+    return {
+      dataConfidence: "low",
+      confidenceRationale: msg,
+      extraReason: msg,
+    };
+  }
+
+  if (demandVariabilityCv > 0.75) {
+    const msg = `High demand volatility observed (CV=${demandVariabilityCv.toFixed(2)} > 0.75).`;
+    return {
+      dataConfidence: "low",
+      confidenceRationale: msg,
+      extraReason: msg,
+    };
+  }
+
+  if (
+    observations28d < 28 ||
+    demandVariabilityCv > 0.35 ||
+    suddenSpikeDetected
+  ) {
+    const confidenceRationale =
+      observations28d < 28
+        ? `Partial 28-day history (${observations28d}/28 days recorded).`
+        : suddenSpikeDetected
+          ? "Moderate confidence due to recent 7-day consumption surge."
+          : `Moderate demand variability (CV=${demandVariabilityCv.toFixed(2)}).`;
+    return { dataConfidence: "medium", confidenceRationale };
+  }
+
+  return {
+    dataConfidence: "high",
+    confidenceRationale:
+      "Full 28-day window observed with low demand variability (CV <= 0.35).",
+  };
+}
+
 /**
  * Computes demand forecast, variability, deterministic confidence tier,
  * stockout coverage days, reorder point, and risk classification.
@@ -129,92 +257,30 @@ export function computeStockoutForecast(
   );
   const reorderPoint = leadTimeDemandUnits + safetyStockUnits;
 
-  let daysOfCoverage: number | null = null;
-  let projectedStockoutDate: string | null = null;
-  let riskLevel: RiskLevel = "low";
-  const reasons: string[] = [];
-
-  if (forecastDailyDemand <= 0) {
-    daysOfCoverage = null;
-    projectedStockoutDate = null;
-    if (input.usableInventory === 0) {
-      riskLevel = "moderate";
-      reasons.push(
-        "Usable inventory is 0 units, though 7-day and 28-day demand are currently zero."
-      );
-    } else {
-      riskLevel = "low";
-      reasons.push(
-        "Forecasted daily demand is 0 units/day; no stockout date is projected."
-      );
-    }
-  } else {
-    daysOfCoverage = roundTo(input.usableInventory / forecastDailyDemand, 2);
-    const daysUntilEmpty = Math.floor(daysOfCoverage);
-    projectedStockoutDate = addDaysToIsoDate(
-      input.referenceDate,
-      daysUntilEmpty
-    );
-
-    if (daysOfCoverage <= thresholds.criticalMaxDays) {
-      riskLevel = "critical";
-      reasons.push(
-        `Usable stock (${input.usableInventory} units) covers ${daysOfCoverage.toFixed(1)} days at ${forecastDailyDemand.toFixed(2)} units/day, below critical threshold (${thresholds.criticalMaxDays} days).`
-      );
-    } else if (daysOfCoverage <= thresholds.highMaxDays) {
-      riskLevel = "high";
-      reasons.push(
-        `Usable stock covers ${daysOfCoverage.toFixed(1)} days, within high-risk threshold (${thresholds.highMaxDays} days).`
-      );
-    } else if (daysOfCoverage <= thresholds.moderateMaxDays) {
-      riskLevel = "moderate";
-      reasons.push(
-        `Usable stock covers ${daysOfCoverage.toFixed(1)} days, within moderate watch threshold (${thresholds.moderateMaxDays} days).`
-      );
-    } else {
-      riskLevel = "low";
-      reasons.push(
-        `Usable stock covers ${daysOfCoverage.toFixed(1)} days, above ${thresholds.moderateMaxDays}-day threshold.`
-      );
-    }
-
-    if (input.usableInventory <= reorderPoint) {
-      reasons.push(
-        `Usable inventory (${input.usableInventory}) is at or below reorder point (${reorderPoint} units = ${leadTimeDemandUnits} lead-time + ${safetyStockUnits} safety stock).`
-      );
-    }
-  }
+  const classification = classifyStockoutRisk({
+    usableInventory: input.usableInventory,
+    forecastDailyDemand,
+    leadTimeDemandUnits,
+    safetyStockUnits,
+    reorderPoint,
+    referenceDate: input.referenceDate,
+    thresholds,
+  });
 
   if (suddenSpikeDetected) {
-    reasons.push(
+    classification.reasons.push(
       `Recent 7-day demand (${avg7dDemand.toFixed(2)}/day) surged vs 28-day baseline (${avg28dDemand.toFixed(2)}/day).`
     );
   }
 
-  let dataConfidence: ForecastResult["dataConfidence"] = "high";
-  let confidenceRationale =
-    "Full 28-day window observed with low demand variability (CV <= 0.35).";
-
-  if (records28d.length < 14 || dataCompleteness < 0.5) {
-    dataConfidence = "low";
-    confidenceRationale = `Insufficient recent history: only ${records28d.length}/28 daily observations available.`;
-    reasons.push(confidenceRationale);
-  } else if (demandVariabilityCv > 0.75) {
-    dataConfidence = "low";
-    confidenceRationale = `High demand volatility observed (CV=${demandVariabilityCv.toFixed(2)} > 0.75).`;
-    reasons.push(confidenceRationale);
-  } else if (
-    records28d.length < 28 ||
-    demandVariabilityCv > 0.35 ||
-    suddenSpikeDetected
-  ) {
-    dataConfidence = "medium";
-    confidenceRationale =
-      records28d.length < 28
-        ? `Partial 28-day history (${records28d.length}/28 days recorded).`
-        : suddenSpikeDetected
-          ? "Moderate confidence due to recent 7-day consumption surge."
-          : `Moderate demand variability (CV=${demandVariabilityCv.toFixed(2)}).`;
+  const confidence = evaluateDataConfidence({
+    observations28d: records28d.length,
+    dataCompleteness,
+    demandVariabilityCv,
+    suddenSpikeDetected,
+  });
+  if (confidence.extraReason) {
+    classification.reasons.push(confidence.extraReason);
   }
 
   return {
@@ -226,12 +292,12 @@ export function computeStockoutForecast(
     dataCompleteness,
     observationCount,
     usableInventory: input.usableInventory,
-    daysOfCoverage,
-    projectedStockoutDate,
+    daysOfCoverage: classification.daysOfCoverage,
+    projectedStockoutDate: classification.projectedStockoutDate,
     reorderPoint,
     safetyStockUnits,
-    riskLevel,
-    dataConfidence,
+    riskLevel: classification.riskLevel,
+    dataConfidence: confidence.dataConfidence,
     suddenSpikeDetected,
     explanationFactors: {
       formula: "0.6 * avg_7d_demand + 0.4 * avg_28d_demand",
@@ -240,7 +306,7 @@ export function computeStockoutForecast(
       avg28dDemand,
       forecastDailyDemand,
       usableInventory: input.usableInventory,
-      daysOfCoverage,
+      daysOfCoverage: classification.daysOfCoverage,
       reorderPoint,
       safetyStockUnits,
       demandStdDev,
@@ -248,9 +314,10 @@ export function computeStockoutForecast(
       dataCompleteness,
       observationCount,
       suddenSpikeDetected,
-      confidenceRationale,
-      primaryReason: reasons[0] ?? "Calculated from consumption history.",
-      reasons,
+      confidenceRationale: confidence.confidenceRationale,
+      primaryReason:
+        classification.reasons[0] ?? "Calculated from consumption history.",
+      reasons: classification.reasons,
     },
   };
 }
