@@ -77,9 +77,15 @@ npm run build       # Production Next.js build
 npm run test:e2e    # Playwright end-to-end challenge suite
 ```
 
-### Synthetic Demo Accounts
-- **Administrator (`ADMIN`)**: `admin@medrelay.local` / `MedRelayAdmin!2026`
-- **Analyst (`ANALYST`)**: `analyst@medrelay.local` / `MedRelayAnalyst!2026`
+### Public Exploration & Role-Based Authentication
+- **Public Read-Only Access**: All 10 screens, stockout predictions, FEFO expiry tables, redistribution proposals, procurement models, Gemini AI decision briefings, network map, and masked audit logs can be explored directly on https://medrelay-chall1.vercel.app without signing in.
+- **Role-Protected Mutations (RBAC)**: Administrative actions (`POST /api/redistribution`, `POST /api/procurement`, `POST /api/routes`, `POST /api/demo/reset`) enforce server-side `ADMIN` authentication (`scrypt` + `HttpOnly` opaque session cookies). Synthetic accounts (`admin@medrelay.local`, `analyst@medrelay.local`) are provisioned using the `DEMO_ADMIN_PASSWORD` and `DEMO_ANALYST_PASSWORD` environment variables during `npm run db:seed` and are never embedded in public documentation or frontend bundles.
+
+### Quick Evaluator Walkthrough
+1. **Command Center (`/`)**: Inspect the **Live Scenario Spotlight** highlighting `FAC-A` **Medicine X** (`5` usable units, `~3.9` days coverage, `CRITICAL` risk) and pending donor proposal from `FAC-B`.
+2. **Predictive Analytics (`/analytics`) & Expiry (`/expiry`)**: Filter or click `Inspect` on `FAC-A · MED-X` to review weighted demand (`0.6 × 7d + 0.4 × 28d`), CV, confidence tier, and 7-day holdout `MAE`/`RMSE`, then view FEFO expiry separation (`BX-B-EXP18`).
+3. **Redistribution (`/redistribution`), Procurement (`/procurement`) & Network Map (`/network-map`)**: Review constraint-checked donor allocations, post-transfer vs no-transfer savings, and open Leaflet map corridors.
+4. **AI Decision Intelligence (`/ai-insights`) & Audit (`/audit`)**: Generate grounded Gemini 2.5 Flash explanations and inspect immutable `BEFORE UPDATE OR DELETE` audit/movement records.
 
 ## Additional Documentation
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Modular design, 15-table schema, invariants, and algorithms

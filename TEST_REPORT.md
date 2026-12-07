@@ -1,6 +1,6 @@
 # MEDRELAY — Test Execution Report
 
-All tests below were executed directly against the final codebase, **Neon Cloud PostgreSQL** (`ep-sparkling-poetry-bdlb5g5k.c-8.us-east-2.aws.neon.tech`), live **Gemini 2.5 Flash API**, and the compiled Next.js production server.
+All tests below were executed directly against the final codebase, **Neon Cloud PostgreSQL**, live **Gemini 2.5 Flash API**, and the compiled Next.js production server.
 
 ## 1. Static Checks, Build, Clean Install & Container Smoke Test
 | Check | Command | Result |
@@ -12,7 +12,7 @@ All tests below were executed directly against the final codebase, **Neon Cloud 
 | Docker Image & Smoke Test | `docker build -t medrelay:local .` + `docker run --env-file .env` | **PASS** (`GET /api/health` 200; `POST /api/ai` 200 `gemini_api`) |
 
 ## 2. Vitest Unit & Neon PostgreSQL Integration Suite (`npm run test`)
-**Total: 10 test files passed, 42 / 42 tests passed (155.57s against Neon Cloud PostgreSQL)**
+**Total: 10 test files passed, 42 / 42 tests passed (154.23s against Neon Cloud PostgreSQL)**
 
 1. `src/tests/env.test.ts` (4/4 passed)
 2. `src/tests/validation.test.ts` (4/4 passed)

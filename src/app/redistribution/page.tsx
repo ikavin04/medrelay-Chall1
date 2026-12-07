@@ -295,7 +295,9 @@ export default function RedistributionPage() {
 
               <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-5">
                 <div>
-                  <dt className="text-slate-500">Est. Arrival (incl. buffer)</dt>
+                  <dt className="text-slate-500">
+                    Est. Arrival (simulated incl. 120m buffer)
+                  </dt>
                   <dd className="font-bold">
                     {p.estimatedEtaMinutes} min (
                     {(p.estimatedEtaMinutes / 60).toFixed(1)}h)

@@ -317,15 +317,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
                 <p className="font-semibold text-[#0f2544]">
-                  Synthetic Demo Accounts (Server-Side RBAC):
+                  Server-Enforced Role Authentication (RBAC):
                 </p>
                 <p className="mt-1">
-                  Admin: <code className="font-mono">admin@medrelay.local</code> /{" "}
-                  <code className="font-mono">MedRelayAdmin!2026</code>
-                </p>
-                <p>
-                  Analyst: <code className="font-mono">analyst@medrelay.local</code> /{" "}
-                  <code className="font-mono">MedRelayAnalyst!2026</code>
+                  All 10 exploration screens, forecasts, AI briefings, and audit
+                  logs are publicly inspectable without signing in.{" "}
+                  <code className="font-mono">ADMIN</code> or{" "}
+                  <code className="font-mono">ANALYST</code> credentials are
+                  provisioned securely via server environment variables during
+                  seeding for mutating workflow verification.
                 </p>
               </div>
 

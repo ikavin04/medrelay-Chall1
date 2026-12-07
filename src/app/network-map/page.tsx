@@ -212,7 +212,7 @@ export default function NetworkMapPage() {
                   <td className="py-2 font-mono text-slate-600">
                     {l.routeSource === "google_routes_api"
                       ? "Google Routes API"
-                      : "Simulated estimate"}
+                      : "Simulated estimate (Haversine approximation)"}
                   </td>
                 </tr>
               ))}
