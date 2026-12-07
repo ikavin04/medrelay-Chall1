@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, notInArray } from "drizzle-orm";
 import { getDb } from "@/database";
 import {
   auditLogs,
@@ -52,7 +52,7 @@ export async function getDashboardData(filters?: {
     db
       .select()
       .from(auditLogs)
-      .where(ne(auditLogs.entityType, "USER_SESSION"))
+      .where(notInArray(auditLogs.entityType, ["USER_SESSION", "USER_CREDENTIAL_SYNC"]))
       .orderBy(desc(auditLogs.createdAt))
       .limit(12),
   ]);
@@ -787,7 +787,7 @@ export async function getAuditCenterData(
   const offset = (page - 1) * pageSize;
   const publicAuditFilter = includeActorDetails
     ? undefined
-    : ne(auditLogs.entityType, "USER_SESSION");
+    : notInArray(auditLogs.entityType, ["USER_SESSION", "USER_CREDENTIAL_SYNC"]);
 
   const [
     pagedAuditsRaw,

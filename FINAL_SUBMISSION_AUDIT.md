@@ -60,7 +60,8 @@ Verified unauthenticated HTTP responses and headless Chromium Playwright navigat
 - **Targeted Public Endpoint & AI Security Verification (`https://medrelay-chall1.vercel.app`):**
   1. **Grounded `/api/ai` Controls & Anonymous LLM Quota Protection (`src/app/api/ai/route.ts`, `src/ai/service.ts`):** `POST /api/ai` restricts `taskType` to 6 schema-validated domain briefings, loads facts exclusively from PostgreSQL analytics, wraps sanitized untrusted text (`<= 500` chars, stripped of control chars/XML tags/role markers) inside `<UNTRUSTED_USER_QUESTION>`, and enforces structured JSON output (`aiStructuredExplanationSchema`). Unauthenticated callers (`sessionUser === null`) cannot pass arbitrary text or ID overrides to `GEMINI_API_KEY`: guest custom queries run via `deterministic_fallback`, while preset briefings (`!question && !facilityId && !medicineId && !proposalId`) are protected by normalized SHA-256 caching (`max 200` entries), a strict `6 req/min` per-IP limiter (`429`), and an `8/5min` per-IP + `20/5min` global anonymous live-Gemini budget cap.
   2. **Request-Size Bounds & Anti-Spoof Rate Limiting (`src/lib/api-helpers.ts`, `src/app/api/auth/route.ts`):** `parseBoundedJson(..., 4096)` rejects payloads `> 4096` bytes with HTTP `413` before JSON parsing; `getClientKey` prefers `x-vercel-forwarded-for`, `cf-connecting-ip`, `x-real-ip`, and rightmost proxy `x-forwarded-for` hops. Live Vercel probes confirmed `413` on oversized JSON, `400` on invalid `taskType`, `deterministic_fallback` (`200`) on anonymous prompt-override text, and `429` after rate exhaustion even with rotating `X-Forwarded-For` headers.
-  3. **Anonymous Read-Only / RBAC & Public Audit Privacy (`src/analytics/queries.ts`):** Unauthenticated calls to `POST /api/redistribution`, `POST /api/procurement`, `POST /api/routes`, and `POST /api/demo/reset` all returned `401` live (`403` verified for `ANALYST` in tests). Public `/api/audit` and `/api/dashboard` filter out `USER_SESSION` auth records (`ne(auditLogs.entityType, "USER_SESSION")`), return `0` email addresses, omit `actorUserId` (`null`), mask `actorEmail` (`null`), and label actors generically (`Authorized ADMIN` / `System Engine`).
+  3. **Anonymous Read-Only / RBAC & Public Audit Privacy (`src/analytics/queries.ts`):** Unauthenticated calls to `POST /api/redistribution`, `POST /api/procurement`, `POST /api/routes`, and `POST /api/demo/reset` all returned `401` live (`403` verified for `ANALYST` in tests). Public `/api/audit` and `/api/dashboard` filter out `USER_SESSION` and `USER_CREDENTIAL_SYNC` auth/credential records (`notInArray(auditLogs.entityType, ["USER_SESSION", "USER_CREDENTIAL_SYNC"])`), return `0` email addresses, omit `actorUserId` (`null`), mask `actorEmail` (`null`), and label actors generically (`Authorized ADMIN` / `System Engine`).
+  4. **Non-Destructive Idempotent Credential Sync (`src/database/credentials.ts`, `src/database/sync-credentials-cli.ts`, `src/database/seed.ts`):** `npm run db:sync-credentials` updates existing `ADMIN` (`admin@medrelay.local`) and `ANALYST` (`analyst@medrelay.local`) `scrypt` password hashes from server-side `DEMO_ADMIN_PASSWORD` / `DEMO_ANALYST_PASSWORD`, revokes pre-rotation active sessions, preserves roles and all operational inventory/consumption/transfer/audit records, and runs idempotently without exposing a public password-update HTTP endpoint.
 - **Other Hardening Verified:** `scrypt` + `timingSafeEqual`, opaque HMAC/SHA-256 DB sessions (`HttpOnly`, `SameSite=Lax`), server-derived RBAC, production CORS excluding `localhost`, CSRF same-origin enforcement, redacting structured JSON logger, `Cache-Control: no-store`, and PostgreSQL `BEFORE UPDATE OR DELETE` immutability triggers.
 
 > ### **`USER ACTION REQUIRED — CREDENTIAL ROTATION`**
@@ -68,26 +69,29 @@ Verified unauthenticated HTTP responses and headless Chromium Playwright navigat
 > 1. **Neon PostgreSQL Password:** Open the Neon Console -> Roles/Settings, reset the database role password, and update `DATABASE_URL` in Vercel **Project Settings -> Environment Variables** and local `.env`.
 > 2. **Google Gemini API Key:** Revoke/delete the shared `GEMINI_API_KEY` in Google AI Studio / Google Cloud Console, create a new restricted key, and update Vercel Environment Variables + local `.env`.
 > 3. **Session Signing Secret:** Generate a fresh secret (`openssl rand -hex 32`) and update `SESSION_SECRET` in Vercel Environment Variables + local `.env`.
-> 4. **Live Demo Role Passwords:** Set custom secret `DEMO_ADMIN_PASSWORD` and `DEMO_ANALYST_PASSWORD` environment variables in Vercel and re-run `"Reset Demo Data"` (or `npm run db:seed`) so deployed accounts do not retain default development seed passwords.
+> 4. **Live Demo Role Passwords (Non-Destructive Sync):** Set custom secret `DEMO_ADMIN_PASSWORD` and `DEMO_ANALYST_PASSWORD` environment variables in Vercel and local `.env`, then run `npm run db:sync-credentials` against production `DATABASE_URL` to update `ADMIN` and `ANALYST` `scrypt` hashes without wiping inventory or audit history.
 > 5. **Redeploy Vercel:** Trigger a production redeploy in Vercel after updating Environment Variables so active serverless instances pick up all rotated values.
 
 ---
 
 ## E. Dependency Audit Remediation & Discrepancy Resolution
 
-### Resolution of Prior `npm audit --omit=dev` Count Discrepancy
-The prior audit noted `3` production vulnerabilities while naming only 2 dependency groups because npm counts **each affected package entry** in `node_modules` individually rather than grouping transitive relationships:
+### Historical Findings (Resolved)
+- **Initial Production Runtime Audit (`npm audit --omit=dev`):** Previously reported **3** vulnerable entries (`1 moderate`, `2 high`): `next@15.5.29` (moderate wrapper via nested `postcss`), `node_modules/next/node_modules/postcss@8.4.31` (high; `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`), and `zod@3.25.76` (high; `GHSA-mrhx-c7xc-m3w5`). *(Earlier `drizzle-orm` `GHSA-gpj5-g38j-94v9` had already been resolved via `^0.45.4`.)*
+- **Initial Full Dev + Prod Audit (`npm audit`):** Previously reported **10** entries (`6 moderate`, `2 high`, `2 critical`), adding dev/test-only findings across `vitest@3.2.7` / `@vitest/mocker` / `tinypool` (`GHSA-82fw-gwwq-j7x9`, `GHSA-qxg6-89mg-rqv8`, `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr`) and `drizzle-kit@0.30.6` → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → `esbuild@0.18.20` / `0.19.12` (`GHSA-67mh-4wv8-2f99`).
 
-| Metric Scope | Command | Exact Count | Exact Package Nodes & Advisories |
+### Final Dependency Upgrades, Overrides & Current Audit Status
+| Package / Scope | Change Applied | Verified Installed State | Current Audit Impact |
 |---|---|---|---|
-| **Production runtime** | `npm audit --omit=dev` | **3** (`1 moderate, 2 high`) | 1. `next@15.5.29` (**moderate** indirect wrapper via `postcss`)<br>2. `node_modules/next/node_modules/postcss@8.4.31` (**high**; advisories `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`)<br>3. `zod@3.25.76` (**high**; advisory `GHSA-mrhx-c7xc-m3w5` `<4.6.6` oversized collection memory exhaustion) |
-| **Full dev + prod tree** | `npm audit` | **10** (`6 moderate, 2 high, 2 critical`) | Adds 7 **dev/test-only** items (`vitest`, `@vitest/mocker`, `tinypool`, `drizzle-kit`, `esbuild`, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader`) excluded from production builds (`--omit=dev`). |
+| **PostCSS** | Added root `"overrides": { "postcss": "8.5.34" }` | `next@15.5.29` & `@tailwindcss/postcss@4.3.5` both resolve `postcss@8.5.34` | **Resolved** (0 PostCSS findings) |
+| **Zod** | Upgraded `3.25.76` -> `^4.6.7` | `zod@4.6.7` | **Resolved** (`GHSA-mrhx-c7xc-m3w5` gone) |
+| **Vitest** | Upgraded `3.2.7` -> `^4.1.12` (via `npm@11.21.3`) | `vitest@4.1.12` (`@vitest/mocker@4.1.12`; `tinypool` removed) | **Resolved** (0 Vitest/Tinypool findings) |
+| **Drizzle Kit & `esbuild`** | Upgraded `0.30.6` -> `^0.31.11` + nested override `"@esbuild-kit/core-utils": { "esbuild": "0.28.2" }` | `drizzle-kit@0.31.11`, `esbuild@0.25.12`, `tsx@4.23.15` (`esbuild@0.28.2`), `@esbuild-kit/core-utils@3.3.2` → `esbuild@0.28.2 overridden` (`esbuild-register@3.6.0` & `esbuild@0.18.20` removed) | **Resolved** (`GHSA-67mh-4wv8-2f99` gone; `drizzle-kit check/export/generate` verified compatible) |
 
-### Remediation & Risk Assessment
-- `drizzle-orm` was previously upgraded to `^0.45.4`, resolving `GHSA-gpj5-g38j-94v9`.
-- `@tailwindcss/postcss@4.3.5` and `vite@7.3.8` already resolve patched `postcss@8.5.34`.
-- The remaining 2 root upgrade paths (`next@16.5.0` and `zod@4.6.7`) are **semver-major breaking upgrades** deferred cleanly to preserve verified Next 15 / Zod 3 stability.
-- **Compensating Controls Verified:** PostCSS inside `next` only processes static repository CSS at build time (never untrusted user CSS); `zod` input validation enforces tight `.max()` collection/string limits across `src/validation/schemas.ts` and `src/ai/schemas.ts`, backed by API rate limiting and Next.js request limits.
+- **Current Audit Results:**
+  - `npm audit --omit=dev`: **`found 0 vulnerabilities`**
+  - `npm audit`: **`found 0 vulnerabilities`**
+- **Lifecycle Script Policy (`allowScripts` in `package.json`):** Version-pinned approvals for `esbuild@0.25.12` and `esbuild@0.28.2`, explicit denial of `protobufjs` (`false`), and `npx --yes npm@11.21.3 install-scripts ls` reporting `No packages with unreviewed install scripts.` *(Note: `ignore-scripts=false` locally and system `npm@10.9.3` does not enforce `allowScripts` unless npm 11+ or `--ignore-scripts` is used.)*
 
 ---
 
@@ -96,10 +100,10 @@ The prior audit noted `3` production vulnerabilities while naming only 2 depende
 | Criterion | Official Impact | Status | Verified Evidence |
 |---|---|---|---|
 | **Problem Statement Alignment** | High | **PASS** | All 8 core modules, 10 UI screens, 13 API routes, 15 DB tables, and exact Medicine X/Y/Z scenario across Facilities A/B/C verified against Neon PostgreSQL and Gemini 2.5 Flash. |
-| **Code Quality** | High | **PASS** | `npm run typecheck` (`tsc --noEmit`) exit `0`; `npm run lint` (`eslint .`) exit `0`; clean separation of `forecasting/`, `redistribution/`, `procurement/`, `analytics/`, `ai/`, `services/`, `app/`. |
-| **Security** | Medium | **PASS** | `scrypt` hashing, HMAC/SHA-256 sessions, server-derived RBAC, CSRF origin checks, production CORS, `actorEmail` masking, append-only DB triggers, and removed hardcoded demo credentials from UI/README. |
+| **Code Quality** | High | **PASS** | `npx tsc --noEmit` exit `0`; `npm run lint` (`eslint .`) exit `0`; clean separation of `forecasting/`, `redistribution/`, `procurement/`, `analytics/`, `ai/`, `services/`, `app/`. |
+| **Security** | Medium | **PASS** | `scrypt` hashing, non-destructive `db:sync-credentials` CLI, HMAC/SHA-256 sessions, server-derived RBAC, CSRF origin checks, production CORS, audit log/session filtering, append-only DB triggers, and **0** vulnerabilities in both `npm audit --omit=dev` and `npm audit`. |
 | **Efficiency** | Medium | **PASS** | Incremental `recomputeAffectedPairs` on approvals/rejections, SQL `.limit()/.offset()` audit pagination, $O(N+M)$ `Map` grouping, 5-minute AI SHA-256 cache, composite DB indexes. |
-| **Testing** | Low | **PASS** | Latest run after final code edits: **10 files, 45/45 Vitest tests passed** (`157.94s`, incl. `6/6` in `security_audit.test.ts`), **3/3 Playwright E2E specs passed** (`1.9m`), `npm run build` passed (`13` routes), clean-clone `npm ci && typecheck && build` verified, plus live Vercel security probes passed. |
+| **Testing** | Low | **PASS** | Latest local run after final dependency/credential updates: **11 files, 48/48 Vitest tests passed (`0` skipped, `172.08s`)**, `npx tsc --noEmit` **PASS**, `npm run build` **PASS** (`13` static pages + API routes), `drizzle-kit` validation **PASS**. Playwright E2E (`3/3` passed, `1.9m`) and clean-clone install (`44179a3`) were verified prior to the final dependency lockfile updates. |
 | **Accessibility** | Low | **PASS** | Skip link, visible focus states, semantic landmarks across all 10 routes, 0 unlabeled inputs/buttons on live Vercel, desktop & mobile (`390×844`) zero overflow, tabular chart/map alternatives. *(Manual NVDA/JAWS screen-reader pass not executed.)* |
 
 ---
@@ -158,6 +162,6 @@ The prior audit noted `3` production vulnerabilities while naming only 2 depende
 
 ## L. Remaining Manual Actions & Honest Disclosures
 
-1. **Manual Credential Rotation Required:** Rotate shared Neon DB password, Gemini API key, `SESSION_SECRET`, and configure secret `DEMO_ADMIN_PASSWORD` / `DEMO_ANALYST_PASSWORD` in Vercel per Section D.
+1. **Manual Credential Rotation Required:** Rotate shared Neon DB password, Gemini API key, `SESSION_SECRET`, and configure secret `DEMO_ADMIN_PASSWORD` / `DEMO_ANALYST_PASSWORD` in Vercel + local `.env`, then run `npm run db:sync-credentials` per Section D.
 2. **External Submission Action:** Submit the GitHub repository URL (`https://github.com/ikavin04/medrelay-Chall1`) and live Vercel URL (`https://medrelay-chall1.vercel.app`) manually on Hack2Skill (agent intentionally did not interact with Hack2Skill submission controls).
-3. **Optional Post-Submission Improvements:** Semver-major upgrades to `next@16.5.0` and `zod@4.6.7`, shared Redis rate-limiting/AI cache for multi-region scale, optional Google Maps Routes API activation, and a manual NVDA/JAWS assistive screen-reader pass.
+3. **Optional Post-Submission Improvements:** Upgrade `next` (`15.5.29`) -> `16.x` and `drizzle-kit` once Drizzle `1.0` GA replaces deprecated `@esbuild-kit/*`, shared Redis rate-limiting/AI cache for multi-region scale, optional Google Maps Routes API activation, and a manual NVDA/JAWS assistive screen-reader pass.

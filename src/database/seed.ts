@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/database";
+import { syncDemoUserCredentials } from "@/database/credentials";
 import {
   auditLogs,
   consumptionRecords,
@@ -14,10 +15,8 @@ import {
   suppliers,
   transferAllocations,
   transferProposals,
-  users,
 } from "@/database/schema";
 import { addDaysToIsoDate } from "@/forecasting/engine";
-import { hashPassword } from "@/lib/auth";
 import { getDefaultCurrencyCode } from "@/lib/currency";
 import { computeUsableQuantity } from "@/lib/inventory";
 import {
@@ -177,14 +176,6 @@ export async function resetAndSeedSyntheticDataset(options?: {
   const currencyCode = getDefaultCurrencyCode();
   const rand = createMulberry32(20261206);
 
-  const adminPass = process.env.DEMO_ADMIN_PASSWORD ?? "MedRelayAdmin!2026";
-  const analystPass =
-    process.env.DEMO_ANALYST_PASSWORD ?? "MedRelayAnalyst!2026";
-  const [adminHash, analystHash] = await Promise.all([
-    hashPassword(adminPass),
-    hashPassword(analystPass),
-  ]);
-
   return db.transaction(async (tx) => {
     // Allow clearing inventory_movements strictly inside this authorized demo reset transaction
     await tx.execute(sql`SET LOCAL medrelay.demo_reset_active = 'on'`);
@@ -203,26 +194,13 @@ export async function resetAndSeedSyntheticDataset(options?: {
     await tx.delete(medicines);
     await tx.delete(facilities);
 
-    // Upsert demo users (ADMIN & ANALYST)
-    const existingUsers = await tx.select().from(users);
-    if (existingUsers.length === 0) {
-      await tx.insert(users).values([
-        {
-          email: "admin@medrelay.local",
-          fullName: "Dr. Meera Nair (Supply Admin)",
-          passwordHash: adminHash,
-          role: "ADMIN",
-          isActive: true,
-        },
-        {
-          email: "analyst@medrelay.local",
-          fullName: "Rohan Verma (Supply Analyst)",
-          passwordHash: analystHash,
-          role: "ANALYST",
-          isActive: true,
-        },
-      ]);
-    }
+    // Upsert / sync demo users (ADMIN & ANALYST) using server environment passwords when configured
+    await syncDemoUserCredentials({
+      tx,
+      allowDefaults: true,
+      writeAuditLog: false,
+      revokeStaleSessions: true,
+    });
 
     // 1. Insert 12 facilities
     const insertedFacilities = await tx

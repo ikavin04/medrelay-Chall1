@@ -65,6 +65,7 @@ Optional variables (deterministic local fallbacks activate automatically when om
 ```bash
 npm run db:migrate
 npm run db:seed
+npm run db:sync-credentials   # Optional: non-destructively rotate ADMIN/ANALYST scrypt hashes from DEMO_ADMIN_PASSWORD / DEMO_ANALYST_PASSWORD
 ```
 
 ### 4. Start Application & Run Verification Commands
