@@ -13,7 +13,7 @@ import {
 } from "@/database/schema";
 import { type AuthenticatedSessionUser } from "@/lib/auth";
 import { computeUsableQuantity, verifyBatchPreservation } from "@/lib/inventory";
-import { recomputeSupplyIntelligence } from "@/services/pipeline";
+import { recomputeAffectedPairs } from "@/services/pipeline";
 
 export class ApprovalWorkflowError extends Error {
   constructor(
@@ -108,7 +108,13 @@ export async function processTransferProposalDecision(
         .where(eq(transferProposals.id, proposal.id))
         .returning();
 
-      await recomputeSupplyIntelligence(tx, { resetProposals: false });
+      await recomputeAffectedPairs(tx, [
+        { facilityId: proposal.sourceFacilityId, medicineId: proposal.medicineId },
+        {
+          facilityId: proposal.destinationFacilityId,
+          medicineId: proposal.medicineId,
+        },
+      ]);
 
       await tx.insert(auditLogs).values({
         entityType: "TRANSFER_PROPOSAL",
@@ -436,10 +442,14 @@ export async function processTransferProposalDecision(
       .where(eq(transferProposals.id, proposal.id))
       .returning();
 
-    // Recalculate destination & network forecasts, expiry, and procurement inside the same transaction
-    const pipelineSummary = await recomputeSupplyIntelligence(tx, {
-      resetProposals: false,
-    });
+    // Recalculate source & destination forecasts, expiry, and procurement inside the same transaction
+    const pipelineSummary = await recomputeAffectedPairs(tx, [
+      { facilityId: proposal.sourceFacilityId, medicineId: proposal.medicineId },
+      {
+        facilityId: proposal.destinationFacilityId,
+        medicineId: proposal.medicineId,
+      },
+    ]);
 
     const [updatedDestStockout] = await tx
       .select()

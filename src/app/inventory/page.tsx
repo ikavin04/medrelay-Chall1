@@ -42,9 +42,11 @@ export default function InventoryPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -56,14 +58,19 @@ export default function InventoryPage() {
       const res = await fetch(`/api/medicines?${params.toString()}`, {
         cache: "no-store",
       });
-      if (res.ok) {
-        const body = (await res.json()) as {
-          items: MedicineRow[];
-          pagination: { totalPages: number };
-        };
-        setItems(body.items);
-        setTotalPages(body.pagination.totalPages);
+      if (!res.ok) {
+        throw new Error("Failed to load medicine inventory.");
       }
+      const body = (await res.json()) as {
+        items: MedicineRow[];
+        pagination: { totalPages: number };
+      };
+      setItems(body.items);
+      setTotalPages(body.pagination.totalPages);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load inventory."
+      );
     } finally {
       setLoading(false);
     }
@@ -96,6 +103,12 @@ export default function InventoryPage() {
           (On-Hand − Reserved), and Confirmed Incoming stock.
         </p>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">
+          {error}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex-1 min-w-[220px]">

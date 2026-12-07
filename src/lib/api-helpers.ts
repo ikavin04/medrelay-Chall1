@@ -67,12 +67,13 @@ export function verifySameOriginRequest(request: NextRequest): NextResponse | nu
   if (!origin) {
     return null;
   }
-  const { allowedOrigin } = inspectServerConfig();
+  const { allowedOrigin, nodeEnv } = inspectServerConfig();
   const host = request.headers.get("host");
   const allowed = new Set<string>([
     allowedOrigin,
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
+    ...(nodeEnv !== "production"
+      ? ["http://localhost:3000", "http://127.0.0.1:3000"]
+      : []),
     ...(host ? [`http://${host}`, `https://${host}`] : []),
   ]);
 

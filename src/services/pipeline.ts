@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type MedrelayDatabase } from "@/database";
 import {
   consumptionRecords,
@@ -440,6 +440,263 @@ export async function recomputeSupplyIntelligence(
     newProposalsCount,
     procurementCount: procRows.length,
     rejectedCandidates: matchingResult.rejectedCandidates,
+  };
+}
+
+/**
+ * Scoped incremental recalculation for specific (facilityId, medicineId) pairs
+ * updated during a transfer approval, modification, or rejection.
+ * Avoids scanning 16,000+ unchanged consumption rows over WAN inside a transaction.
+ */
+export async function recomputeAffectedPairs(
+  db: DbOrTx,
+  pairs: Array<{ facilityId: number; medicineId: number }>,
+  referenceDate: string = getTodayIsoDate()
+): Promise<PipelineRunSummary> {
+  const currencyCode = getDefaultCurrencyCode();
+  const uniquePairs = Array.from(
+    new Map(
+      pairs.map((p) => [`${p.facilityId}:${p.medicineId}`, p])
+    ).values()
+  );
+
+  let stockoutCount = 0;
+  let expiryCount = 0;
+  let procurementCount = 0;
+
+  for (const { facilityId, medicineId } of uniquePairs) {
+    const [med] = await db
+      .select()
+      .from(medicines)
+      .where(eq(medicines.id, medicineId))
+      .limit(1);
+    const [sup] = await db
+      .select()
+      .from(suppliers)
+      .where(eq(suppliers.medicineId, medicineId))
+      .limit(1);
+    if (!med || !sup) continue;
+
+    const pairBatchesRaw = await db
+      .select()
+      .from(inventoryBatches)
+      .where(
+        and(
+          eq(inventoryBatches.facilityId, facilityId),
+          eq(inventoryBatches.medicineId, medicineId)
+        )
+      );
+
+    const pairBatches: BatchRecordInput[] = pairBatchesRaw.map((b) => ({
+      batchId: b.id,
+      batchNumber: b.batchNumber,
+      facilityId: b.facilityId,
+      medicineId: b.medicineId,
+      strength: b.strength,
+      formulation: b.formulation,
+      storageRequirement: b.storageRequirement,
+      onHandQuantity: b.onHandQuantity,
+      reservedQuantity: b.reservedQuantity,
+      confirmedIncomingQuantity: b.confirmedIncomingQuantity,
+      expiryDate: b.expiryDate,
+    }));
+
+    const pairConsRaw = await db
+      .select()
+      .from(consumptionRecords)
+      .where(
+        and(
+          eq(consumptionRecords.facilityId, facilityId),
+          eq(consumptionRecords.medicineId, medicineId)
+        )
+      );
+
+    const dailyConsumptions: DailyConsumptionPoint[] = pairConsRaw.map((c) => ({
+      date: c.consumptionDate,
+      quantity: c.quantityConsumed,
+    }));
+
+    let usableInventory = 0;
+    let confirmedIncomingUnits = 0;
+    for (const b of pairBatches) {
+      usableInventory += computeUsableQuantity(
+        b.onHandQuantity,
+        b.reservedQuantity
+      );
+      confirmedIncomingUnits += b.confirmedIncomingQuantity;
+    }
+
+    const fc = computeStockoutForecast({
+      dailyConsumptions,
+      usableInventory,
+      leadTimeDays: sup.leadTimeDays,
+      safetyDays: med.defaultSafetyDays,
+      referenceDate,
+    });
+
+    await db
+      .delete(stockoutPredictions)
+      .where(
+        and(
+          eq(stockoutPredictions.facilityId, facilityId),
+          eq(stockoutPredictions.medicineId, medicineId)
+        )
+      );
+    await db.insert(stockoutPredictions).values({
+      facilityId,
+      medicineId,
+      avg7dDemand: fc.avg7dDemand.toFixed(4),
+      avg28dDemand: fc.avg28dDemand.toFixed(4),
+      forecastDailyDemand: fc.forecastDailyDemand.toFixed(4),
+      demandStdDev: fc.demandStdDev.toFixed(4),
+      demandVariabilityCv: fc.demandVariabilityCv.toFixed(4),
+      dataCompleteness: fc.dataCompleteness.toFixed(4),
+      observationCount: fc.observationCount,
+      usableInventory: fc.usableInventory,
+      daysOfCoverage:
+        fc.daysOfCoverage !== null ? fc.daysOfCoverage.toFixed(2) : null,
+      projectedStockoutDate: fc.projectedStockoutDate,
+      reorderPoint: fc.reorderPoint,
+      safetyStockUnits: fc.safetyStockUnits,
+      riskLevel: fc.riskLevel,
+      dataConfidence: fc.dataConfidence,
+      explanationFactors: fc.explanationFactors,
+    });
+    stockoutCount++;
+
+    await db
+      .delete(expiryPredictions)
+      .where(
+        and(
+          eq(expiryPredictions.facilityId, facilityId),
+          eq(expiryPredictions.medicineId, medicineId)
+        )
+      );
+    if (pairBatches.length > 0) {
+      const fefo = simulateFefoExpiry({
+        batches: pairBatches,
+        forecastDailyDemand: fc.forecastDailyDemand,
+        unitCost: Number(med.unitCost),
+        currencyCode: med.currencyCode || currencyCode,
+        referenceDate,
+        donorSafetyReserveUnits: fc.safetyStockUnits,
+      });
+      if (fefo.length > 0) {
+        await db.insert(expiryPredictions).values(
+          fefo.map((ep) => ({
+            batchId: ep.batchId,
+            facilityId: ep.facilityId,
+            medicineId: ep.medicineId,
+            daysToExpiry: ep.daysToExpiry,
+            expectedConsumptionBeforeExpiry: ep.expectedConsumptionBeforeExpiry,
+            expectedUnconsumedUnits: ep.expectedUnconsumedUnits,
+            potentialWastageValue: ep.potentialWastageValue.toFixed(2),
+            currencyCode: ep.currencyCode,
+            redistributionEligibleUnits: ep.redistributionEligibleUnits,
+            riskWindow: ep.riskWindow,
+          }))
+        );
+        expiryCount += fefo.length;
+      }
+    }
+
+    const destProposals = await db
+      .select()
+      .from(transferProposals)
+      .where(
+        and(
+          eq(transferProposals.destinationFacilityId, facilityId),
+          eq(transferProposals.medicineId, medicineId)
+        )
+      );
+
+    let pendingIn = 0;
+    let approvedIn = 0;
+    for (const p of destProposals) {
+      if (p.status === "pending") {
+        pendingIn += p.proposedQuantity;
+      } else if (p.status === "approved" || p.status === "modified") {
+        approvedIn += p.approvedQuantity ?? p.proposedQuantity;
+      }
+    }
+
+    const [existingProc] = await db
+      .select()
+      .from(procurementRecommendations)
+      .where(
+        and(
+          eq(procurementRecommendations.facilityId, facilityId),
+          eq(procurementRecommendations.medicineId, medicineId)
+        )
+      )
+      .limit(1);
+
+    const rec = computeProcurementRecommendation({
+      facilityId,
+      medicineId,
+      supplierId: sup.id,
+      forecastDailyDemand: fc.forecastDailyDemand,
+      usableInventory: fc.usableInventory,
+      confirmedIncomingUnits,
+      pendingRedistributionInUnits: pendingIn,
+      approvedRedistributionInUnits: approvedIn,
+      daysOfCoverage: fc.daysOfCoverage,
+      leadTimeDays: sup.leadTimeDays,
+      safetyDays: med.defaultSafetyDays,
+      minOrderQuantity: sup.minOrderQuantity,
+      packSize: sup.packSize,
+      unitPrice: Number(sup.unitPrice),
+      currencyCode: sup.currencyCode || currencyCode,
+    });
+
+    const draftRef =
+      existingProc?.status === "draft_generated" &&
+      rec.recommendedQuantityAfterTransfer > 0
+        ? existingProc.draftReference
+        : null;
+
+    await db
+      .delete(procurementRecommendations)
+      .where(
+        and(
+          eq(procurementRecommendations.facilityId, facilityId),
+          eq(procurementRecommendations.medicineId, medicineId)
+        )
+      );
+    await db.insert(procurementRecommendations).values({
+      facilityId: rec.facilityId,
+      medicineId: rec.medicineId,
+      supplierId: rec.supplierId,
+      forecastDailyDemand: rec.forecastDailyDemand.toFixed(4),
+      leadTimeDemand: rec.leadTimeDemand.toFixed(2),
+      safetyStockUnits: rec.safetyStockUnits,
+      usableInventory: rec.usableInventory,
+      confirmedIncomingUnits: rec.confirmedIncomingUnits,
+      pendingRedistributionInUnits: rec.pendingRedistributionInUnits,
+      approvedRedistributionInUnits: rec.approvedRedistributionInUnits,
+      rawDeficitWithoutTransfer: rec.rawDeficitWithoutTransfer,
+      rawDeficitAfterTransfer: rec.rawDeficitAfterTransfer,
+      recommendedQuantityWithoutTransfer:
+        rec.recommendedQuantityWithoutTransfer,
+      recommendedQuantityAfterTransfer: rec.recommendedQuantityAfterTransfer,
+      estimatedCostWithoutTransfer:
+        rec.estimatedCostWithoutTransfer.toFixed(2),
+      estimatedCostAfterTransfer: rec.estimatedCostAfterTransfer.toFixed(2),
+      currencyCode: rec.currencyCode,
+      urgency: rec.urgency,
+      status: draftRef ? "draft_generated" : "recommended",
+      draftReference: draftRef,
+    });
+    procurementCount++;
+  }
+
+  return {
+    referenceDate,
+    stockoutCount,
+    expiryCount,
+    newProposalsCount: 0,
+    procurementCount,
+    rejectedCandidates: [],
   };
 }
 

@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { getAuditCenterData } from "@/analytics/queries";
-import { apiJson, apiOptions } from "@/lib/api-helpers";
+import {
+  apiJson,
+  apiOptions,
+  getRequestSessionUser,
+} from "@/lib/api-helpers";
 import { logError } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +31,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const sessionUser = await getRequestSessionUser();
     const data = await getAuditCenterData(
       parsed.data.page,
-      parsed.data.pageSize
+      parsed.data.pageSize,
+      sessionUser !== null
     );
     return apiJson(request, data);
   } catch (error) {

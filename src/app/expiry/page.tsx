@@ -34,23 +34,30 @@ export default function ExpiryPage() {
   } | null>(null);
   const [windowFilter, setWindowFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (windowFilter) params.set("window", windowFilter);
       const res = await fetch(`/api/expiry?${params.toString()}`, {
         cache: "no-store",
       });
-      if (res.ok) {
-        const body = (await res.json()) as {
-          summary: typeof summary;
-          items: ExpiryRow[];
-        };
-        setSummary(body.summary);
-        setItems(body.items);
+      if (!res.ok) {
+        throw new Error("Failed to load expiry intelligence.");
       }
+      const body = (await res.json()) as {
+        summary: typeof summary;
+        items: ExpiryRow[];
+      };
+      setSummary(body.summary);
+      setItems(body.items);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load expiry data."
+      );
     } finally {
       setLoading(false);
     }
@@ -94,6 +101,12 @@ export default function ExpiryPage() {
           </select>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">
+          {error}
+        </div>
+      )}
 
       {summary && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

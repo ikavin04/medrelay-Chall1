@@ -46,29 +46,36 @@ export default function ProcurementPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [userRole, setUserRole] = useState<"ADMIN" | "ANALYST" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [procRes, authRes] = await Promise.all([
         fetch("/api/procurement", { cache: "no-store" }),
         fetch("/api/auth", { cache: "no-store" }),
       ]);
-      if (procRes.ok) {
-        const body = (await procRes.json()) as {
-          summary: typeof summary;
-          items: ProcurementRow[];
-        };
-        setSummary(body.summary);
-        setItems(body.items);
+      if (!procRes.ok) {
+        throw new Error("Failed to load procurement recommendations.");
       }
+      const body = (await procRes.json()) as {
+        summary: typeof summary;
+        items: ProcurementRow[];
+      };
+      setSummary(body.summary);
+      setItems(body.items);
       if (authRes.ok) {
         const auth = (await authRes.json()) as {
           user: { role: "ADMIN" | "ANALYST" } | null;
         };
         setUserRole(auth.user?.role ?? null);
       }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load procurement."
+      );
     } finally {
       setLoading(false);
     }
@@ -142,6 +149,12 @@ export default function ProcurementPage() {
           )}
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">
+          {error}
+        </div>
+      )}
 
       {message && (
         <div

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { getDb } from "@/database";
 import {
   auditLogs,
@@ -224,6 +224,20 @@ export async function getDashboardData(filters?: {
   };
 }
 
+function groupByKey<T>(items: T[], getKey: (item: T) => number): Map<number, T[]> {
+  const map = new Map<number, T[]>();
+  for (const item of items) {
+    const k = getKey(item);
+    const list = map.get(k);
+    if (list) {
+      list.push(item);
+    } else {
+      map.set(k, [item]);
+    }
+  }
+  return map;
+}
+
 export async function getFacilitiesOverview() {
   const db = getDb();
   const [allFacilities, allBatches, allStockouts, allExpiry] = await Promise.all([
@@ -233,12 +247,16 @@ export async function getFacilitiesOverview() {
     db.select().from(expiryPredictions),
   ]);
 
+  const batchesByFac = groupByKey(allBatches, (b) => b.facilityId);
+  const stockoutsByFac = groupByKey(allStockouts, (s) => s.facilityId);
+  const expiryByFac = groupByKey(allExpiry, (e) => e.facilityId);
+
   return allFacilities
     .sort((a, b) => a.code.localeCompare(b.code))
     .map((f) => {
-      const facBatches = allBatches.filter((b) => b.facilityId === f.id);
-      const facStockouts = allStockouts.filter((s) => s.facilityId === f.id);
-      const facExpiry = allExpiry.filter((e) => e.facilityId === f.id);
+      const facBatches = batchesByFac.get(f.id) ?? [];
+      const facStockouts = stockoutsByFac.get(f.id) ?? [];
+      const facExpiry = expiryByFac.get(f.id) ?? [];
 
       const totalOnHand = facBatches.reduce((s, b) => s + b.onHandQuantity, 0);
       const totalReserved = facBatches.reduce(
@@ -362,6 +380,8 @@ export async function getMedicinesInventory(params?: {
 export async function getPredictiveAnalyticsData(params?: {
   facilityId?: number;
   medicineId?: number;
+  detailFacilityId?: number;
+  detailMedicineId?: number;
   severity?: "critical" | "high" | "moderate" | "low";
   page?: number;
   pageSize?: number;
@@ -438,14 +458,25 @@ export async function getPredictiveAnalyticsData(params?: {
     holdoutEvaluation: ReturnType<typeof evaluateForecastHoldout>;
   } | null = null;
 
-  const focusItem = items[0];
+  const focusItem =
+    (params?.detailFacilityId && params?.detailMedicineId
+      ? items.find(
+          (i) =>
+            i.facilityId === params.detailFacilityId &&
+            i.medicineId === params.detailMedicineId
+        )
+      : undefined) ?? items[0];
   if (focusItem) {
     const cons = await db
       .select()
       .from(consumptionRecords)
-      .where(eq(consumptionRecords.facilityId, focusItem.facilityId));
+      .where(
+        and(
+          eq(consumptionRecords.facilityId, focusItem.facilityId),
+          eq(consumptionRecords.medicineId, focusItem.medicineId)
+        )
+      );
     const pairCons = cons
-      .filter((c) => c.medicineId === focusItem.medicineId)
       .sort((a, b) => a.consumptionDate.localeCompare(b.consumptionDate))
       .map((c) => ({ date: c.consumptionDate, quantity: c.quantityConsumed }));
 
@@ -555,6 +586,7 @@ export async function getRedistributionPlannerData(params?: {
 
   const facMap = new Map(allFacilities.map((f) => [f.id, f]));
   const medMap = new Map(allMedicines.map((m) => [m.id, m]));
+  const allocsByProposal = groupByKey(allAllocations, (a) => a.transferProposalId);
 
   const filtered = allProposals.filter((p) => {
     if (params?.status && p.status !== params.status) return false;
@@ -563,7 +595,7 @@ export async function getRedistributionPlannerData(params?: {
   });
 
   const proposals = filtered.map((p) => {
-    const allocs = allAllocations.filter((a) => a.transferProposalId === p.id);
+    const allocs = allocsByProposal.get(p.id) ?? [];
     const snap = p.originalSnapshot as { explanation?: string } | null;
     return {
       ...p,
@@ -685,6 +717,7 @@ export async function getSupplyNetworkMapData() {
     ]);
 
   const medMap = new Map(allMedicines.map((m) => [m.id, m]));
+  const stockoutsByFac = groupByKey(allStockouts, (s) => s.facilityId);
   const routeMap = new Map(
     allRoutes.map((r) => [
       `${r.originFacilityId}:${r.destinationFacilityId}`,
@@ -693,7 +726,7 @@ export async function getSupplyNetworkMapData() {
   );
 
   const nodes = allFacilities.map((f) => {
-    const stockouts = allStockouts.filter((s) => s.facilityId === f.id);
+    const stockouts = stockoutsByFac.get(f.id) ?? [];
     const criticalCount = stockouts.filter(
       (s) => s.riskLevel === "critical"
     ).length;
@@ -740,52 +773,69 @@ export async function getSupplyNetworkMapData() {
   return { nodes, links };
 }
 
-export async function getAuditCenterData(page = 1, pageSize = 30) {
+export async function getAuditCenterData(
+  page = 1,
+  pageSize = 30,
+  includeActorEmail = false
+) {
   const db = getDb();
-  const [allAudits, allMovements, allUsers, allFacilities, allMedicines] =
-    await Promise.all([
-      db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)),
-      db
-        .select()
-        .from(inventoryMovements)
-        .orderBy(desc(inventoryMovements.createdAt))
-        .limit(100),
-      db
-        .select({
-          id: users.id,
-          email: users.email,
-          fullName: users.fullName,
-          role: users.role,
-        })
-        .from(users),
-      db.select().from(facilities),
-      db.select().from(medicines),
-    ]);
+  const offset = (page - 1) * pageSize;
+  const [
+    pagedAuditsRaw,
+    totalCountRows,
+    allMovements,
+    allUsers,
+    allFacilities,
+    allMedicines,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ total: count() }).from(auditLogs),
+    db
+      .select()
+      .from(inventoryMovements)
+      .orderBy(desc(inventoryMovements.createdAt))
+      .limit(100),
+    db
+      .select({
+        id: users.id,
+        email: users.email,
+        fullName: users.fullName,
+        role: users.role,
+      })
+      .from(users),
+    db.select().from(facilities),
+    db.select().from(medicines),
+  ]);
 
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   const facMap = new Map(allFacilities.map((f) => [f.id, f]));
   const medMap = new Map(allMedicines.map((m) => [m.id, m]));
 
-  const total = allAudits.length;
-  const pagedAudits = allAudits
-    .slice((page - 1) * pageSize, page * pageSize)
-    .map((a) => ({
-      ...a,
-      actorEmail: a.actorUserId
+  const total = Number(totalCountRows[0]?.total ?? 0);
+  const pagedAudits = pagedAuditsRaw.map((a) => ({
+    ...a,
+    actorEmail:
+      includeActorEmail && a.actorUserId
         ? (userMap.get(a.actorUserId)?.email ?? "system")
-        : "system",
-      actorName: a.actorUserId
-        ? (userMap.get(a.actorUserId)?.fullName ?? "System")
-        : "System Engine",
-    }));
+        : null,
+    actorName: a.actorUserId
+      ? (userMap.get(a.actorUserId)?.fullName ?? "System")
+      : "System Engine",
+  }));
 
   const movements = allMovements.map((m) => ({
     ...m,
     facilityCode: facMap.get(m.facilityId)?.code ?? "",
     medicineSku: medMap.get(m.medicineId)?.sku ?? "",
-    actorEmail: m.actorUserId
-      ? (userMap.get(m.actorUserId)?.email ?? "system")
-      : "system",
+    actorEmail:
+      includeActorEmail && m.actorUserId
+        ? (userMap.get(m.actorUserId)?.email ?? "system")
+        : null,
   }));
 
   return {

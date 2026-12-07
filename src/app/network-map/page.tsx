@@ -14,13 +14,18 @@ export default function NetworkMapPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [userRole, setUserRole] = useState<"ADMIN" | "ANALYST" | null>(null);
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadMap = useCallback(async () => {
-    const [routeRes, authRes] = await Promise.all([
-      fetch("/api/routes", { cache: "no-store" }),
-      fetch("/api/auth", { cache: "no-store" }),
-    ]);
-    if (routeRes.ok) {
+    setError(null);
+    try {
+      const [routeRes, authRes] = await Promise.all([
+        fetch("/api/routes", { cache: "no-store" }),
+        fetch("/api/auth", { cache: "no-store" }),
+      ]);
+      if (!routeRes.ok) {
+        throw new Error("Failed to load supply network map routes.");
+      }
       const body = (await routeRes.json()) as {
         nodes: MapNode[];
         links: MapLink[];
@@ -28,12 +33,16 @@ export default function NetworkMapPage() {
       setNodes(body.nodes);
       setLinks(body.links);
       setSelectedId((prev) => prev ?? body.nodes[0]?.id ?? null);
-    }
-    if (authRes.ok) {
-      const auth = (await authRes.json()) as {
-        user: { role: "ADMIN" | "ANALYST" } | null;
-      };
-      setUserRole(auth.user?.role ?? null);
+      if (authRes.ok) {
+        const auth = (await authRes.json()) as {
+          user: { role: "ADMIN" | "ANALYST" } | null;
+        };
+        setUserRole(auth.user?.role ?? null);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load network map."
+      );
     }
   }, []);
 
@@ -85,6 +94,12 @@ export default function NetworkMapPage() {
           </button>
         )}
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">
+          {error}
+        </div>
+      )}
 
       {refreshMsg && (
         <p role="status" className="rounded-lg bg-teal-50 p-3 text-xs font-medium text-teal-900">

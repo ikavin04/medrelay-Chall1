@@ -8,7 +8,7 @@ interface AuditRecord {
   entityType: string;
   entityId: string;
   action: string;
-  actorEmail: string;
+  actorEmail: string | null;
   actorName: string;
   actorRole: string | null;
   reason: string;
@@ -27,7 +27,7 @@ interface MovementRecord {
   reservedAfter: number;
   usableAfter: number;
   referenceId: string | null;
-  actorEmail: string;
+  actorEmail: string | null;
   createdAt: string;
 }
 
@@ -166,7 +166,9 @@ export default function AuditCenterPage() {
                       {a.entityId}
                     </td>
                     <td className="py-2.5 pr-3">
-                      <p className="font-medium">{a.actorEmail}</p>
+                      <p className="font-medium">
+                        {a.actorEmail ?? a.actorName}
+                      </p>
                       <p className="text-slate-500">{a.actorRole ?? "SYSTEM"}</p>
                     </td>
                     <td className="py-2.5 pr-3 text-slate-700">{a.reason}</td>

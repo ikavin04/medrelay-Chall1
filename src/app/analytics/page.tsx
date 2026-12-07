@@ -70,30 +70,53 @@ export default function AnalyticsPage() {
   const [facilities, setFacilities] = useState<Array<{ id: number; code: string; name: string }>>([]);
   const [horizon, setHorizon] = useState<7 | 30>(7);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadAnalytics = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ pageSize: "50" });
-      if (severity) params.set("severity", severity);
-      if (facilityId) params.set("facilityId", facilityId);
+  const loadAnalytics = useCallback(
+    async (detailPair?: { facilityId: number; medicineId: number }) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({ pageSize: "50" });
+        if (severity) params.set("severity", severity);
+        if (facilityId) params.set("facilityId", facilityId);
+        if (detailPair) {
+          params.set("detailFacilityId", String(detailPair.facilityId));
+          params.set("detailMedicineId", String(detailPair.medicineId));
+        }
 
-      const res = await fetch(`/api/analytics?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
+        const res = await fetch(`/api/analytics?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          throw new Error("Failed to load predictive analytics.");
+        }
         const body = (await res.json()) as {
           items: PredictionItem[];
           selectedDetail: typeof selectedDetail;
         };
         setItems(body.items);
-        setSelected(body.items[0] ?? null);
+        if (detailPair) {
+          const matched = body.items.find(
+            (i) =>
+              i.facilityId === detailPair.facilityId &&
+              i.medicineId === detailPair.medicineId
+          );
+          setSelected(matched ?? body.items[0] ?? null);
+        } else {
+          setSelected(body.items[0] ?? null);
+        }
         setSelectedDetail(body.selectedDetail);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load analytics."
+        );
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [severity, facilityId]);
+    },
+    [severity, facilityId]
+  );
 
   useEffect(() => {
     void loadAnalytics();
@@ -163,6 +186,12 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">
+          {error}
+        </div>
+      )}
 
       {/* Selected Inspection Panel */}
       {selected && (
@@ -383,7 +412,13 @@ export default function AnalyticsPage() {
                     <td className="px-4 py-2.5">
                       <button
                         type="button"
-                        onClick={() => setSelected(row)}
+                        onClick={() => {
+                          setSelected(row);
+                          void loadAnalytics({
+                            facilityId: row.facilityId,
+                            medicineId: row.medicineId,
+                          });
+                        }}
                         className="rounded border border-teal-700 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50"
                       >
                         Inspect
