@@ -131,7 +131,7 @@ export default function ProcurementPage() {
               type="button"
               disabled={selectedIds.length === 0}
               onClick={handleGenerateDraft}
-              className="rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40"
+              className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-40"
             >
               Generate Draft ({selectedIds.length})
             </button>
@@ -157,7 +157,7 @@ export default function ProcurementPage() {
       {summary && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Without Redistribution
             </p>
             <p className="mt-2 text-xl font-bold text-[#0f2544]">
@@ -168,7 +168,7 @@ export default function ProcurementPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               After Redistribution
             </p>
             <p className="mt-2 text-xl font-bold text-teal-700">
@@ -179,7 +179,7 @@ export default function ProcurementPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Estimated Avoidance Savings
             </p>
             <p className="mt-2 text-xl font-bold text-emerald-700">
@@ -190,7 +190,7 @@ export default function ProcurementPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Immediate / Urgent Orders
             </p>
             <p className="mt-2 text-xl font-bold text-red-700">
@@ -202,7 +202,7 @@ export default function ProcurementPage() {
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-600">
             Calculating supplier procurement schedule...
           </div>
         ) : (
@@ -249,7 +249,7 @@ export default function ProcurementPage() {
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">
                       <p className="font-medium">{row.supplierName}</p>
-                      <p className="text-slate-500">
+                      <p className="text-slate-600">
                         {row.leadTimeDays}d LT · MOQ {row.minOrderQuantity} · Pack{" "}
                         {row.packSize}
                       </p>

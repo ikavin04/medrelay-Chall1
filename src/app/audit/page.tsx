@@ -130,12 +130,12 @@ export default function AuditCenterPage() {
           Immutable Decision Audit Log
         </h2>
         {loading ? (
-          <div className="p-6 text-sm text-slate-500">Loading audit logs...</div>
+          <div className="p-6 text-sm text-slate-600">Loading audit logs...</div>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-slate-200 text-slate-600">
                   <th className="py-2 pr-3">Timestamp</th>
                   <th className="py-2 pr-3">Action</th>
                   <th className="py-2 pr-3">Entity</th>
@@ -147,7 +147,7 @@ export default function AuditCenterPage() {
               <tbody className="divide-y divide-slate-100">
                 {audits.map((a) => (
                   <tr key={a.id} className="align-top">
-                    <td className="py-2.5 pr-3 font-mono text-slate-500">
+                    <td className="py-2.5 pr-3 font-mono text-slate-600">
                       {new Date(a.createdAt).toLocaleString()}
                     </td>
                     <td className="py-2.5 pr-3">
@@ -160,10 +160,10 @@ export default function AuditCenterPage() {
                       <p className="font-medium">
                         {a.actorEmail ?? a.actorName}
                       </p>
-                      <p className="text-slate-500">{a.actorRole ?? "SYSTEM"}</p>
+                      <p className="text-slate-600">{a.actorRole ?? "SYSTEM"}</p>
                     </td>
                     <td className="py-2.5 pr-3 text-slate-700">{a.reason}</td>
-                    <td className="py-2.5 font-mono text-[11px] text-slate-600">
+                    <td className="py-2.5 text-xs text-slate-600">
                       {a.newState
                         ? JSON.stringify(a.newState).slice(0, 140)
                         : "—"}
@@ -184,7 +184,7 @@ export default function AuditCenterPage() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-slate-200 text-slate-600">
                 <th className="py-2 pr-3">Timestamp</th>
                 <th className="py-2 pr-3">Type</th>
                 <th className="py-2 pr-3">Facility / SKU</th>
@@ -197,7 +197,7 @@ export default function AuditCenterPage() {
             <tbody className="divide-y divide-slate-100">
               {movements.map((m) => (
                 <tr key={m.id}>
-                  <td className="py-2 pr-3 font-mono text-slate-500">
+                  <td className="py-2 pr-3 font-mono text-slate-600">
                     {new Date(m.createdAt).toLocaleString()}
                   </td>
                   <td className="py-2 pr-3 font-mono font-semibold">

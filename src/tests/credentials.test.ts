@@ -17,15 +17,11 @@ import {
   transferProposals,
   users,
 } from "@/database/schema";
+import {
+  hasTestDatabase,
+  shouldSkipDbTests,
+} from "@/tests/db-test-env";
 import { verifyPassword } from "@/lib/auth";
-
-try {
-  process.loadEnvFile?.();
-} catch {
-  // Optional
-}
-
-const hasDb = Boolean(process.env.DATABASE_URL);
 
 class IntentionalTestRollback extends Error {
   constructor() {
@@ -39,7 +35,7 @@ describe("Demo credential resolution & non-destructive password sync", () => {
   });
 
   afterAll(async () => {
-    if (hasDb) {
+    if (hasTestDatabase) {
       await closeDbPool();
     }
   });
@@ -88,6 +84,7 @@ describe("Demo credential resolution & non-destructive password sync", () => {
 
   it("throws without calling database when demo password env vars are missing", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("DEMO_ADMIN_PASSWORD", "");
     vi.stubEnv("DEMO_ANALYST_PASSWORD", "");
 
@@ -96,29 +93,51 @@ describe("Demo credential resolution & non-destructive password sync", () => {
     );
   });
 
-  it("never discloses short or invalid passwords in thrown errors", async () => {
-    const tooShort = "Bad!123";
-    await expect(
-      syncDemoUserCredentials({
-        adminPassword: tooShort,
-        analystPassword: "ValidLongAnalystPass!99",
-      })
-    ).rejects.toThrow(/at least 8 characters long/i);
+  it("validates short or invalid ADMIN and ANALYST passwords before requiring DATABASE_URL and never discloses plaintext secrets", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    const tooShortAdmin = "Bad!123";
+    const tooShortAnalyst = "Short!1";
+    const validPass = "ValidLongPass!2026";
 
     try {
       await syncDemoUserCredentials({
-        adminPassword: tooShort,
-        analystPassword: "ValidLongAnalystPass!99",
+        adminPassword: tooShortAdmin,
+        analystPassword: validPass,
       });
+      expect.unreachable("Expected ADMIN preflight validation to throw");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
-      expect(msg).not.toContain(tooShort);
-      expect(msg).not.toContain("ValidLongAnalystPass!99");
+      expect(msg).toMatch(/ADMIN.*at least 8 characters long/i);
+      expect(msg).not.toMatch(/DATABASE_URL/i);
+      expect(msg).not.toContain(tooShortAdmin);
+      expect(msg).not.toContain(validPass);
     }
+
+    try {
+      await syncDemoUserCredentials({
+        adminPassword: validPass,
+        analystPassword: tooShortAnalyst,
+      });
+      expect.unreachable("Expected ANALYST preflight validation to throw");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      expect(msg).toMatch(/ANALYST.*at least 8 characters long/i);
+      expect(msg).not.toMatch(/DATABASE_URL/i);
+      expect(msg).not.toContain(tooShortAnalyst);
+      expect(msg).not.toContain(validPass);
+    }
+
+    // Also test env-resolved path with DATABASE_URL unset
+    vi.stubEnv("DEMO_ADMIN_PASSWORD", "tiny");
+    vi.stubEnv("DEMO_ANALYST_PASSWORD", validPass);
+    await expect(syncDemoUserCredentials()).rejects.toThrow(
+      /ADMIN.*at least 8 characters long/i
+    );
   });
 
   it("skips safely without touching database when skipIfMissing is enabled and env vars are absent", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("DEMO_ADMIN_PASSWORD", "");
     vi.stubEnv("DEMO_ANALYST_PASSWORD", "");
 
@@ -139,7 +158,7 @@ describe("Demo credential resolution & non-destructive password sync", () => {
     ]);
   });
 
-  it.skipIf(!hasDb)(
+  it.skipIf(shouldSkipDbTests)(
     "creates scrypt-hashed ADMIN & ANALYST accounts when absent and does not provision defaults when missing inside a rolled-back transaction",
     async () => {
       const db = getDb();
@@ -225,13 +244,22 @@ describe("Demo credential resolution & non-destructive password sync", () => {
     }
   );
 
-  it.skipIf(!hasDb)(
+  it.skipIf(shouldSkipDbTests)(
     "updates existing ADMIN & ANALYST scrypt hashes idempotently, preserves roles & data, and revokes stale sessions inside a rolled-back transaction",
     async () => {
       const db = getDb();
 
       await expect(
         db.transaction(async (tx) => {
+          // Ensure prerequisite baseline accounts exist inside rolled-back tx even on a freshly migrated empty CI DB
+          await syncDemoUserCredentials({
+            tx,
+            adminPassword: "PreRotationBaselineAdmin!26",
+            analystPassword: "PreRotationBaselineAnalyst!26",
+            writeAuditLog: false,
+            revokeStaleSessions: false,
+          });
+
           const [batchesBefore] = await tx
             .select({ total: count() })
             .from(inventoryBatches);
@@ -436,7 +464,7 @@ describe("Demo credential resolution & non-destructive password sync", () => {
     }
   );
 
-  it.skipIf(!hasDb)(
+  it.skipIf(shouldSkipDbTests)(
     "rolls back password hash updates completely when transaction fails",
     async () => {
       const db = getDb();
@@ -445,7 +473,6 @@ describe("Demo credential resolution & non-destructive password sync", () => {
         .from(users)
         .where(and(eq(users.email, DEMO_ADMIN_EMAIL)))
         .limit(1);
-      expect(adminInitial).toBeDefined();
 
       await expect(
         db.transaction(async (tx) => {
@@ -465,7 +492,9 @@ describe("Demo credential resolution & non-destructive password sync", () => {
         .from(users)
         .where(eq(users.email, DEMO_ADMIN_EMAIL))
         .limit(1);
-      expect(adminAfterRollback!.passwordHash).toBe(adminInitial!.passwordHash);
+      expect(adminAfterRollback?.passwordHash ?? null).toBe(
+        adminInitial?.passwordHash ?? null
+      );
     }
   );
 });

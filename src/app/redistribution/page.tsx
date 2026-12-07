@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useUserRole } from "@/lib/use-user-role";
 
 interface ProposalItem {
@@ -66,11 +67,9 @@ export default function RedistributionPage() {
     "Approved simulated FEFO transfer after verifying donor safety reserve and ETA."
   );
   const [submitting, setSubmitting] = useState(false);
-  const lastDecisionTriggerRef = useRef<HTMLElement | null>(null);
 
   const closeDecisionModal = useCallback(() => {
     setDecisionTarget(null);
-    lastDecisionTriggerRef.current?.focus();
   }, []);
 
   const loadData = useCallback(async () => {
@@ -105,17 +104,6 @@ export default function RedistributionPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  useEffect(() => {
-    if (!decisionTarget) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        closeDecisionModal();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [decisionTarget, closeDecisionModal]);
 
   async function submitDecision(e: React.FormEvent) {
     e.preventDefault();
@@ -234,10 +222,6 @@ export default function RedistributionPage() {
               proposal={p}
               isAdmin={userRole === "ADMIN"}
               onAction={(action) => {
-                lastDecisionTriggerRef.current =
-                  document.activeElement instanceof HTMLElement
-                    ? document.activeElement
-                    : null;
                 setDecisionTarget(p);
                 setDecisionAction(action);
                 setModifiedQty(String(p.proposedQuantity));
@@ -279,14 +263,14 @@ export default function RedistributionPage() {
         <h2 className="text-base font-bold text-[#0f2544]">
           Rejected Donor Candidates (Constraint Transparency)
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-600">
           Specific reasons non-viable facilities or batches were excluded by the
           deterministic redistribution engine.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-slate-200 text-slate-600">
                 <th className="py-2 pr-3">Medicine</th>
                 <th className="py-2 pr-3">Source → Dest</th>
                 <th className="py-2 pr-3">Reason Code</th>
@@ -361,7 +345,7 @@ function ProposalCard({
             <button
               type="button"
               onClick={() => onAction("approve")}
-              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+              className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
             >
               Approve Transfer
             </button>
@@ -448,19 +432,22 @@ function DecisionModal({
   onCancel: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const qtyInputRef = useRef<HTMLInputElement | null>(null);
   const reasonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
-    if (decisionAction === "modify") {
-      qtyInputRef.current?.focus();
-    } else {
-      reasonInputRef.current?.focus();
-    }
-  }, [decisionAction]);
+  useFocusTrap({
+    isOpen: true,
+    containerRef: dialogRef,
+    initialFocusRef:
+      decisionAction === "modify" ? qtyInputRef : reasonInputRef,
+    onClose: onCancel,
+  });
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="decision-modal-title"
@@ -526,7 +513,7 @@ function DecisionModal({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               {submitting ? "Processing..." : "Confirm Decision"}
             </button>

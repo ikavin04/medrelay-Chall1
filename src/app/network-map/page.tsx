@@ -80,7 +80,7 @@ export default function NetworkMapPage() {
           <button
             type="button"
             onClick={refreshPrimaryRoute}
-            className="rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+            className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
           >
             Refresh FAC-B → FAC-A Route
           </button>
@@ -157,7 +157,7 @@ export default function NetworkMapPage() {
               </p>
             </div>
           ) : (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-slate-600">
               Select a facility marker on the map.
             </p>
           )}
@@ -172,7 +172,7 @@ export default function NetworkMapPage() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-slate-200 text-slate-600">
                 <th className="py-2 pr-3">Proposal</th>
                 <th className="py-2 pr-3">Medicine</th>
                 <th className="py-2 pr-3 text-right">Qty</th>

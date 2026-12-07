@@ -34,6 +34,17 @@ function normalizeOptionalSecret(value: string | undefined): string | undefined 
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function validateConfiguredPassword(
+  password: string | undefined,
+  role: UserRole
+): void {
+  if (password !== undefined && password.length < 8) {
+    throw new Error(
+      `Configured password for ${role} must be at least 8 characters long.`
+    );
+  }
+}
+
 /**
  * Resolves server-side demo password environment variables without ever returning
  * or logging raw values or falling back to hardcoded defaults.
@@ -64,11 +75,7 @@ async function syncSingleAccount(
     };
   }
 
-  if (target.password.length < 8) {
-    throw new Error(
-      `Configured password for ${target.role} must be at least 8 characters long.`
-    );
-  }
+  validateConfiguredPassword(target.password, target.role);
 
   const [existing] = await tx
     .select()
@@ -205,6 +212,10 @@ export async function syncDemoUserCredentials(options?: {
       "No demo account password environment variables configured. Set DEMO_ADMIN_PASSWORD and/or DEMO_ANALYST_PASSWORD."
     );
   }
+
+  // Preflight password validation must fail closed BEFORE opening a database transaction.
+  validateConfiguredPassword(adminPassword, "ADMIN");
+  validateConfiguredPassword(analystPassword, "ANALYST");
 
   const targets: TargetDemoAccount[] = [
     {

@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 export interface SessionUser {
   userId: number;
@@ -53,38 +54,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
-  const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const authDialogRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const restoreMobileFocusRef = useRef(true);
 
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
-    lastTriggerRef.current?.focus();
   }, []);
 
   const openAuthModal = useCallback(() => {
-    lastTriggerRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
     setAuthModalOpen(true);
   }, []);
 
-  useEffect(() => {
-    if (authModalOpen) {
-      emailInputRef.current?.focus();
-    }
-  }, [authModalOpen]);
+  const closeMobileDrawer = useCallback((restore = true) => {
+    restoreMobileFocusRef.current = restore;
+    setMobileOpen(false);
+  }, []);
 
-  useEffect(() => {
-    if (!authModalOpen && !mobileOpen) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        if (authModalOpen) closeAuthModal();
-        else if (mobileOpen) setMobileOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [authModalOpen, mobileOpen, closeAuthModal]);
+  useFocusTrap({
+    isOpen: authModalOpen,
+    containerRef: authDialogRef,
+    initialFocusRef: emailInputRef,
+    onClose: closeAuthModal,
+  });
+
+  useFocusTrap({
+    isOpen: mobileOpen,
+    containerRef: sidebarRef,
+    initialFocusRef: mobileCloseBtnRef,
+    onClose: () => closeMobileDrawer(true),
+    shouldRestoreFocus: () => restoreMobileFocusRef.current,
+  });
 
   const loadSession = useCallback(async () => {
     try {
@@ -146,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Skip to main content link for keyboard users */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-[#0d9488] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Skip to main content
       </a>
@@ -155,13 +156,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div
           aria-hidden="true"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => closeMobileDrawer(true)}
           className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
         />
       )}
 
       {/* Sidebar */}
       <aside
+        ref={sidebarRef}
+        tabIndex={-1}
         aria-label="Primary Navigation"
         className={`no-print fixed inset-y-0 left-0 z-40 w-72 transform bg-[#0f2544] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
@@ -180,8 +183,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <button
+                ref={mobileCloseBtnRef}
                 type="button"
-                onClick={() => setMobileOpen(false)}
+                onClick={() => closeMobileDrawer(true)}
                 aria-label="Close navigation menu"
                 className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 lg:hidden"
               >
@@ -200,11 +204,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => closeMobileDrawer(false)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                       active
-                        ? "bg-teal-600 text-white shadow-sm"
+                        ? "bg-teal-700 text-white shadow-sm"
                         : "text-slate-200 hover:bg-white/10 hover:text-white"
                     }`}
                   >
@@ -239,7 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={openAuthModal}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 font-semibold text-white hover:bg-teal-700"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 font-semibold text-white hover:bg-teal-800"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 Sign In (Admin / Analyst)
@@ -296,6 +300,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Sign In Modal */}
       {authModalOpen && (
         <div
+          ref={authDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="auth-dialog-title"
@@ -310,7 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={closeAuthModal}
                 aria-label="Close sign in dialog"
-                className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded p-1 text-slate-600 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -383,7 +389,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                 >
                   {authBusy ? "Signing in..." : "Sign In"}
                 </button>

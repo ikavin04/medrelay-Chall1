@@ -18,21 +18,19 @@ import {
   ApprovalWorkflowError,
   processTransferProposalDecision,
 } from "@/services/approvals";
+import { isCiEnvironment, shouldSkipDbTests } from "@/tests/db-test-env";
 import { recomputeSupplyIntelligence } from "@/services/pipeline";
 
-try {
-  process.loadEnvFile?.();
-} catch {
-  // Optional
-}
-
-const hasDb = Boolean(process.env.DATABASE_URL);
-
-describe.skipIf(!hasDb)("PostgreSQL Integration: Seeding, Approvals, Triggers & Concurrency", () => {
+describe.skipIf(shouldSkipDbTests)("PostgreSQL Integration: Seeding, Approvals, Triggers & Concurrency", () => {
   let adminActor: AuthenticatedSessionUser;
   let analystActor: AuthenticatedSessionUser;
 
   beforeAll(async () => {
+    if (isCiEnvironment && !process.env.DATABASE_URL?.trim()) {
+      throw new Error(
+        "CI=true requires DATABASE_URL pointing to an isolated test PostgreSQL instance."
+      );
+    }
     await resetAndSeedSyntheticDataset({
       reason: "Integration test baseline seed",
     });

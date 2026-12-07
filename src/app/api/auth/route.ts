@@ -124,6 +124,9 @@ export async function DELETE(request: NextRequest) {
   const csrfErr = verifySameOriginRequest(request);
   if (csrfErr) return csrfErr;
 
+  const rateErr = enforceRateLimit(request, "auth_logout", 30, 60_000);
+  if (rateErr) return rateErr;
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (token) {

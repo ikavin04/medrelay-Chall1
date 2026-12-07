@@ -115,7 +115,7 @@ export default function CommandCenterPage() {
         <div className="flex gap-2">
           <Link
             href="/redistribution"
-            className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
           >
             Review Proposals
           </Link>
@@ -303,7 +303,7 @@ export default function CommandCenterPage() {
                   </Link>
                   <Link
                     href="/redistribution"
-                    className="rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-500"
+                    className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
                   >
                     Open Redistribution
                   </Link>
@@ -371,7 +371,7 @@ export default function CommandCenterPage() {
               <h2 className="text-base font-bold text-[#0f2544]">
                 Risk Tier Distribution
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-600">
                 Facility-medicine pairs by predicted coverage severity
               </p>
               <div className="mt-4">
@@ -382,7 +382,7 @@ export default function CommandCenterPage() {
                   Risk tier distribution summary
                 </caption>
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
+                  <tr className="border-b border-slate-200 text-left text-slate-600">
                     <th className="py-1">Tier</th>
                     <th className="py-1 text-right">Pairs</th>
                   </tr>
@@ -404,7 +404,7 @@ export default function CommandCenterPage() {
                   <h2 className="text-base font-bold text-[#0f2544]">
                     Top Critical Stockout Alerts
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-600">
                     Lowest projected days of usable inventory coverage
                   </p>
                 </div>
@@ -424,7 +424,7 @@ export default function CommandCenterPage() {
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-600">
                         <th className="py-2 pr-3">Facility</th>
                         <th className="py-2 pr-3">Medicine</th>
                         <th className="py-2 pr-3 text-right">Usable</th>
@@ -443,7 +443,7 @@ export default function CommandCenterPage() {
                             {item.facilityCode}
                           </td>
                           <td className="py-2.5 pr-3">
-                            <span className="font-mono text-xs text-slate-500">
+                            <span className="font-mono text-xs text-slate-600">
                               {item.medicineSku}
                             </span>{" "}
                             <span className="text-slate-800">

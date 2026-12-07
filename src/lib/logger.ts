@@ -5,10 +5,7 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (depth > 4) return "[TRUNCATED]";
   if (value === null || value === undefined) return value;
   if (typeof value === "string") {
-    if (value.startsWith("postgres://") || value.startsWith("postgresql://")) {
-      return "[REDACTED_DB_URL]";
-    }
-    return value;
+    return value.replace(/postgres(?:ql)?:\/\/\S+/gi, "[REDACTED_DB_URL]");
   }
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeValue(item, depth + 1));

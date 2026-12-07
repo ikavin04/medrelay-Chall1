@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface AiResponsePayload {
@@ -26,35 +26,45 @@ export default function AiInsightsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function runAiQuery(selectedTask = taskType, q = question) {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskType: selectedTask,
-          ...(q.trim().length >= 3 ? { question: q.trim() } : {}),
-        }),
-      });
-      const body = (await res.json()) as AiResponsePayload & { error?: string };
-      if (!res.ok) {
-        setError(body.error ?? "AI query failed.");
-        return;
+  const executeAiQuery = useCallback(
+    async (selectedTask: string, q: string, signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal,
+          body: JSON.stringify({
+            taskType: selectedTask,
+            ...(q.trim().length >= 3 ? { question: q.trim() } : {}),
+          }),
+        });
+        const body = (await res.json()) as AiResponsePayload & {
+          error?: string;
+        };
+        if (!res.ok) {
+          setError(body.error ?? "AI query failed.");
+          return;
+        }
+        setResult(body);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError("Network error contacting AI Decision Intelligence.");
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
-      setResult(body);
-    } catch {
-      setError("Network error contacting AI Decision Intelligence.");
-    } finally {
-      setLoading(false);
-    }
-  }
+    },
+    []
+  );
 
   useEffect(() => {
-    void runAiQuery("transfer_vs_procurement", "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const controller = new AbortController();
+    void executeAiQuery("transfer_vs_procurement", "", controller.signal);
+    return () => controller.abort();
+  }, [executeAiQuery]);
 
   return (
     <div className="space-y-6">
@@ -72,7 +82,7 @@ export default function AiInsightsPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void runAiQuery();
+          void executeAiQuery(taskType, question);
         }}
         className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
       >
@@ -123,12 +133,12 @@ export default function AiInsightsPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               >
                 {loading ? "Generating..." : "Analyze"}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-slate-600">
               Preset domain briefings use verified database metrics. Guest
               custom questions evaluate locally in deterministic mode to prevent
               unauthenticated LLM quota abuse.
@@ -163,7 +173,7 @@ export default function AiInsightsPage() {
                 </span>
               )}
             </div>
-            <span className="font-mono text-xs text-slate-500">
+            <span className="font-mono text-xs text-slate-600">
               {new Date(result.generatedAt).toLocaleString()}
             </span>
           </div>

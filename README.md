@@ -29,7 +29,7 @@ MEDRELAY connects a single deterministic analytical pipeline backed by PostgreSQ
 - **Database**: PostgreSQL (Neon-compatible via `pg`) + Drizzle ORM & SQL migrations (`15` tables + append-only PostgreSQL triggers)
 - **AI & Maps**: Official `@google/genai` SDK (`gemini-2.5-flash` structured JSON) + Google Maps Routes API v2 (`routes.googleapis.com`), both with transparent deterministic fallbacks
 - **Security**: `scrypt` password hashing, opaque HMAC/SHA-256 server-side sessions (`HttpOnly` cookies), server-derived `ADMIN`/`ANALYST` RBAC, Zod validation, rate limiting, CSRF origin checks, restrictive CORS, CSP/security headers
-- **Testing & Deployment**: Vitest (unit + PostgreSQL integration), Playwright (E2E), Vercel production hosting, and multi-stage Cloud Run `Dockerfile` + Secret Manager guide
+- **Testing & Deployment**: Vitest (`@vitest/coverage-v8`, unit + isolated PostgreSQL integration), Playwright (E2E + keyboard/contrast accessibility), GitHub Actions CI with ephemeral PostgreSQL 17 service container, Vercel production hosting, and multi-stage Cloud Run `Dockerfile` + Secret Manager guide
 
 ## Assumptions & Known Limitations
 - **Greedy Heuristic**: Redistribution uses a transparent, deterministic greedy FEFO heuristic rather than a global MILP solver (modularly replaceable behind `generateRedistributionProposals`).
@@ -70,12 +70,13 @@ npm run db:sync-credentials   # Optional: non-destructively rotate ADMIN/ANALYST
 
 ### 4. Start Application & Run Verification Commands
 ```bash
-npm run dev         # Start Next.js dev server on http://localhost:3000
-npm run typecheck   # Strict TypeScript check
-npm run lint        # ESLint check
-npm run test        # Vitest unit + PostgreSQL integration tests
-npm run build       # Production Next.js build
-npm run test:e2e    # Playwright end-to-end challenge suite
+npm run dev           # Start Next.js dev server on http://localhost:3000
+npm run typecheck     # Strict TypeScript check
+npm run lint          # ESLint check (0 errors, 0 warnings)
+npm run test          # Vitest suite (DB tests skip cleanly when DATABASE_URL is absent locally; enforced when CI=true)
+npm run test:coverage # Vitest V8 coverage report & threshold check
+npm run build         # Production Next.js build
+npm run test:e2e      # Playwright end-to-end & accessibility focus-trap suite
 ```
 
 ### Public Exploration & Role-Based Authentication

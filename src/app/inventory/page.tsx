@@ -172,11 +172,11 @@ export default function InventoryPage() {
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-600">
             Loading medicine inventory...
           </div>
         ) : items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-600">
             No medicines matched your search criteria.
           </div>
         ) : (
@@ -203,7 +203,7 @@ export default function InventoryPage() {
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-900">{m.name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-600">
                           {m.genericName} · {m.strength}
                         </p>
                       </td>
@@ -249,7 +249,7 @@ export default function InventoryPage() {
                         <td colSpan={8} className="px-6 py-3">
                           <table className="w-full text-xs">
                             <thead>
-                              <tr className="border-b border-slate-200 text-left text-slate-500">
+                              <tr className="border-b border-slate-200 text-left text-slate-600">
                                 <th className="py-1.5">Batch ID</th>
                                 <th className="py-1.5">Facility</th>
                                 <th className="py-1.5 text-right">On-Hand</th>

@@ -14,12 +14,13 @@ import { resolveAuthenticatedUser } from "@/lib/session-store";
 export function apiJson(
   request: NextRequest,
   data: unknown,
-  status = 200
+  status = 200,
+  extraHeaders?: Record<string, string>
 ): NextResponse {
   const cors = getCorsHeaders(request.headers.get("origin"));
   return NextResponse.json(data, {
     status,
-    headers: { ...cors, ...NO_STORE_HEADERS },
+    headers: { ...cors, ...NO_STORE_HEADERS, ...extraHeaders },
   });
 }
 
@@ -54,7 +55,8 @@ export function getClientKey(request: NextRequest): string {
  */
 export async function parseBoundedJson(
   request: NextRequest,
-  maxBytes: number
+  maxBytes: number,
+  options?: { allowEmpty?: boolean }
 ): Promise<{ ok: true; data: unknown } | { ok: false; response: NextResponse }> {
   const contentLengthHeader = request.headers.get("content-length");
   if (contentLengthHeader) {
@@ -92,6 +94,10 @@ export async function parseBoundedJson(
     };
   }
 
+  if (options?.allowEmpty && rawText.trim().length === 0) {
+    return { ok: true, data: {} };
+  }
+
   try {
     return { ok: true, data: JSON.parse(rawText) as unknown };
   } catch {
@@ -120,7 +126,8 @@ export function enforceRateLimit(
         error: "Rate limit exceeded. Please wait before retrying.",
         retryAfterSeconds: decision.retryAfterSeconds,
       },
-      429
+      429,
+      { "Retry-After": String(decision.retryAfterSeconds) }
     );
   }
   return null;

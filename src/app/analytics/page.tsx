@@ -220,24 +220,24 @@ export default function AnalyticsPage() {
 
             <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-3">
               <div>
-                <dt className="text-slate-500">7d / 28d Avg</dt>
+                <dt className="text-slate-600">7d / 28d Avg</dt>
                 <dd className="font-bold">
                   {selected.avg7dDemand.toFixed(2)} /{" "}
                   {selected.avg28dDemand.toFixed(2)}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Weighted Forecast</dt>
+                <dt className="text-slate-600">Weighted Forecast</dt>
                 <dd className="font-bold text-teal-700">
                   {selected.forecastDailyDemand.toFixed(2)} / day
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Usable Stock</dt>
+                <dt className="text-slate-600">Usable Stock</dt>
                 <dd className="font-bold">{selected.usableInventory} units</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Coverage Days</dt>
+                <dt className="text-slate-600">Coverage Days</dt>
                 <dd className="font-bold text-red-700">
                   {selected.daysOfCoverage !== null
                     ? `${selected.daysOfCoverage.toFixed(2)} days`
@@ -245,26 +245,26 @@ export default function AnalyticsPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Stockout Date</dt>
+                <dt className="text-slate-600">Stockout Date</dt>
                 <dd className="font-mono font-semibold">
                   {selected.projectedStockoutDate ?? "None"}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Reorder Pt / Safety</dt>
+                <dt className="text-slate-600">Reorder Pt / Safety</dt>
                 <dd className="font-semibold">
                   {selected.reorderPoint} / {selected.safetyStockUnits}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Variability (CV)</dt>
+                <dt className="text-slate-600">Variability (CV)</dt>
                 <dd className="font-semibold">
                   {selected.demandVariabilityCv.toFixed(2)} (σ=
                   {selected.demandStdDev.toFixed(2)})
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Completeness</dt>
+                <dt className="text-slate-600">Completeness</dt>
                 <dd className="font-semibold">
                   {Math.round(selected.dataCompleteness * 100)}% (
                   {selected.observationCount} obs)
@@ -281,7 +281,7 @@ export default function AnalyticsPage() {
                   <li key={i}>{r}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-slate-500">
+              <p className="mt-2 text-slate-600">
                 Confidence note: {selected.explanationFactors.confidenceRationale}
               </p>
             </div>
@@ -298,7 +298,7 @@ export default function AnalyticsPage() {
                   onClick={() => setHorizon(7)}
                   className={`rounded px-2.5 py-1 text-xs font-semibold ${
                     horizon === 7
-                      ? "bg-teal-600 text-white"
+                      ? "bg-teal-700 text-white"
                       : "border border-slate-300 text-slate-700"
                   }`}
                 >
@@ -309,7 +309,7 @@ export default function AnalyticsPage() {
                   onClick={() => setHorizon(30)}
                   className={`rounded px-2.5 py-1 text-xs font-semibold ${
                     horizon === 30
-                      ? "bg-teal-600 text-white"
+                      ? "bg-teal-700 text-white"
                       : "border border-slate-300 text-slate-700"
                   }`}
                 >
@@ -334,7 +334,7 @@ export default function AnalyticsPage() {
                     {selectedDetail.holdoutEvaluation.mae.toFixed(2)} · RMSE=
                     {selectedDetail.holdoutEvaluation.rmse.toFixed(2)}
                   </span>
-                  <span className="text-slate-500">
+                  <span className="text-slate-600">
                     {selectedDetail.holdoutEvaluation.methodologyNote}
                   </span>
                 </div>
@@ -350,7 +350,7 @@ export default function AnalyticsPage() {
       {/* Predictions Table */}
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-600">
             Computing predictive analytics...
           </div>
         ) : (
@@ -383,7 +383,7 @@ export default function AnalyticsPage() {
                       {row.facilityCode}
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="font-mono text-xs text-slate-600">
                         {row.medicineSku}
                       </span>{" "}
                       {row.medicineName}

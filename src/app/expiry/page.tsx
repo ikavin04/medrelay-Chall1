@@ -111,7 +111,7 @@ export default function ExpiryPage() {
       {summary && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 border-l-4 border-l-red-600 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Expiring &lt;= 7 Days
             </p>
             <p className="mt-2 text-2xl font-bold text-[#0f2544]">
@@ -119,7 +119,7 @@ export default function ExpiryPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Expiring &lt;= 30 Days
             </p>
             <p className="mt-2 text-2xl font-bold text-[#0f2544]">
@@ -127,13 +127,13 @@ export default function ExpiryPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 border-l-4 border-l-[#0f2544] bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Projected Unconsumed Units
             </p>
             <p className="mt-2 text-2xl font-bold text-[#0f2544]">
               {summary.totalExpectedUnconsumedUnits} units
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Wastage exposure:{" "}
               {formatCurrency(
                 summary.totalPotentialWastageValue,
@@ -142,7 +142,7 @@ export default function ExpiryPage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 border-l-4 border-l-teal-600 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-500">
+            <p className="text-xs font-semibold uppercase text-slate-600">
               Redistribution Eligible
             </p>
             <p className="mt-2 text-2xl font-bold text-teal-700">
@@ -154,7 +154,7 @@ export default function ExpiryPage() {
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-600">
             Running FEFO expiry simulation...
           </div>
         ) : (
@@ -183,7 +183,7 @@ export default function ExpiryPage() {
                       {row.facilityCode}
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="font-mono text-xs text-slate-600">
                         {row.medicineSku}
                       </span>{" "}
                       {row.medicineName}

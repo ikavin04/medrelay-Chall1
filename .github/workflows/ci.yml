@@ -1,0 +1,86 @@
+name: MEDRELAY CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Build, Test, Audit & E2E (PostgreSQL Container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: medrelay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d medrelay_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/medrelay_test
+      SESSION_SECRET: ci-ephemeral-session-secret-key-minimum-32-bytes
+      DEMO_ADMIN_PASSWORD: CiTestAdminPassword!2026
+      DEMO_ANALYST_PASSWORD: CiTestAnalystPassword!2026
+      DEFAULT_CURRENCY: INR
+      ALLOWED_ORIGIN: http://localhost:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install npm 11.21.3 (preserve allowScripts policy)
+        run: npm install -g npm@11.21.3
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Bootstrap ephemeral PostgreSQL schema & triggers
+        run: npm run db:migrate
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: ESLint verification
+        run: npm run lint
+
+      - name: Run full Vitest suite (must execute all DB tests with 0 skipped)
+        run: npm test
+
+      - name: Run Vitest V8 coverage check
+        run: npm run test:coverage
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+      - name: Audit full dependency tree
+        run: npm audit
+
+      - name: Production Next.js build
+        run: npm run build
+
+      - name: Seed deterministic synthetic test data for E2E
+        run: npm run db:seed
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        run: npm run test:e2e
