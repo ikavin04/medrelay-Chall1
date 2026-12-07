@@ -29,9 +29,77 @@ export function apiOptions(request: NextRequest): NextResponse {
 }
 
 export function getClientKey(request: NextRequest): string {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
+  // Use rightmost proxy-appended address rather than spoofable leftmost header
   const forwarded = request.headers.get("x-forwarded-for");
-  const firstIp = forwarded?.split(",")[0]?.trim();
-  return firstIp || "local-client";
+  const lastHop = forwarded
+    ?.split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .pop();
+  return lastHop || "local-client";
+}
+
+/**
+ * Safely parses a JSON request body bounded by strict byte limits to prevent
+ * oversized payload memory exhaustion before schema validation.
+ */
+export async function parseBoundedJson(
+  request: NextRequest,
+  maxBytes: number
+): Promise<{ ok: true; data: unknown } | { ok: false; response: NextResponse }> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return {
+        ok: false,
+        response: apiJson(
+          request,
+          { error: `Request payload exceeds ${maxBytes}-byte limit.` },
+          413
+        ),
+      };
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return {
+      ok: false,
+      response: apiJson(request, { error: "Unable to read request payload." }, 400),
+    };
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+    return {
+      ok: false,
+      response: apiJson(
+        request,
+        { error: `Request payload exceeds ${maxBytes}-byte limit.` },
+        413
+      ),
+    };
+  }
+
+  try {
+    return { ok: true, data: JSON.parse(rawText) as unknown };
+  } catch {
+    return {
+      ok: false,
+      response: apiJson(request, { error: "Invalid JSON payload." }, 400),
+    };
+  }
 }
 
 export function enforceRateLimit(

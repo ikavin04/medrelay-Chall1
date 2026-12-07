@@ -68,22 +68,40 @@ export interface VerifiedSupplyContext {
 const GEMINI_MODEL = "gemini-2.5-flash";
 const AI_TIMEOUT_MS = 10_000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
 
 const responseCache = new Map<
   string,
   { expiresAt: number; payload: AiDecisionResponse }
 >();
 
+function storeCachedResponse(key: string, payload: AiDecisionResponse): void {
+  if (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      responseCache.delete(oldestKey);
+    }
+  }
+  responseCache.set(key, {
+    expiresAt: Date.now() + CACHE_TTL_MS,
+    payload,
+  });
+}
+
 /**
- * Strips control chars and injection delimiters from untrusted user questions.
+ * Strips control chars, XML/angle tags, and role-spoofing prefixes from untrusted questions.
  */
 export function sanitizeUntrustedQuestion(raw?: string): string | undefined {
   if (!raw) return undefined;
-  return raw
+  const cleaned = raw
     .replace(/[\u0000-\u001F\u007F]/g, " ")
     .replace(/<\/?UNTRUSTED_USER_QUESTION>/gi, "")
+    .replace(/[<>]/g, " ")
+    .replace(/\b(system|assistant|developer)\s*:/gi, "")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 500);
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 export function buildDeterministicFallback(
@@ -247,15 +265,21 @@ export async function generateAiDecisionExplanation(params: {
   context: VerifiedSupplyContext;
   question?: string;
   apiKey?: string;
+  allowLiveGemini?: boolean;
+  canConsumeLiveBudget?: () => boolean;
+  deterministicReason?: string;
 }): Promise<AiDecisionResponse> {
   const sanitizedQuestion = sanitizeUntrustedQuestion(params.question);
+  const normalizedQuestionKey = sanitizedQuestion
+    ? sanitizedQuestion.toLowerCase().replace(/\s+/g, " ").trim()
+    : "";
   const cacheHash = crypto
     .createHash("sha256")
     .update(
       JSON.stringify({
         taskType: params.taskType,
         context: params.context,
-        question: sanitizedQuestion ?? "",
+        question: normalizedQuestionKey,
       })
     )
     .digest("hex");
@@ -270,7 +294,13 @@ export async function generateAiDecisionExplanation(params: {
   const disclaimer =
     "SIMULATED SUPPLY INTELLIGENCE ONLY — Grounded strictly in verified deterministic calculations on synthetic inventory data. Requires authorized administrator approval. Never provides patient medical advice.";
 
-  if (!resolvedApiKey || resolvedApiKey.trim().length === 0) {
+  const allowLive = params.allowLiveGemini ?? true;
+  if (
+    !allowLive ||
+    !resolvedApiKey ||
+    resolvedApiKey.trim().length === 0 ||
+    (params.canConsumeLiveBudget && !params.canConsumeLiveBudget())
+  ) {
     const fallback = buildDeterministicFallback(
       params.taskType,
       params.context,
@@ -278,6 +308,9 @@ export async function generateAiDecisionExplanation(params: {
     );
     const response: AiDecisionResponse = {
       ...fallback,
+      limitations: params.deterministicReason
+        ? [...fallback.limitations, params.deterministicReason]
+        : fallback.limitations,
       taskType: params.taskType,
       source: "deterministic_fallback",
       model: "deterministic-rule-explainer",
@@ -285,10 +318,7 @@ export async function generateAiDecisionExplanation(params: {
       disclaimer,
       generatedAt: new Date().toISOString(),
     };
-    responseCache.set(cacheHash, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      payload: response,
-    });
+    storeCachedResponse(cacheHash, response);
     return response;
   }
 
@@ -319,10 +349,7 @@ export async function generateAiDecisionExplanation(params: {
       disclaimer,
       generatedAt: new Date().toISOString(),
     };
-    responseCache.set(cacheHash, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      payload: response,
-    });
+    storeCachedResponse(cacheHash, response);
     return response;
   } catch (error) {
     logWarn("gemini_api_fallback_triggered", {

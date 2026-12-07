@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/database";
 import {
   auditLogs,
@@ -49,7 +49,12 @@ export async function getDashboardData(filters?: {
     db.select().from(expiryPredictions),
     db.select().from(transferProposals),
     db.select().from(procurementRecommendations),
-    db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(12),
+    db
+      .select()
+      .from(auditLogs)
+      .where(ne(auditLogs.entityType, "USER_SESSION"))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(12),
   ]);
 
   const facMap = new Map(allFacilities.map((f) => [f.id, f]));
@@ -776,10 +781,14 @@ export async function getSupplyNetworkMapData() {
 export async function getAuditCenterData(
   page = 1,
   pageSize = 30,
-  includeActorEmail = false
+  includeActorDetails = false
 ) {
   const db = getDb();
   const offset = (page - 1) * pageSize;
+  const publicAuditFilter = includeActorDetails
+    ? undefined
+    : ne(auditLogs.entityType, "USER_SESSION");
+
   const [
     pagedAuditsRaw,
     totalCountRows,
@@ -791,23 +800,26 @@ export async function getAuditCenterData(
     db
       .select()
       .from(auditLogs)
+      .where(publicAuditFilter)
       .orderBy(desc(auditLogs.createdAt))
       .limit(pageSize)
       .offset(offset),
-    db.select({ total: count() }).from(auditLogs),
+    db.select({ total: count() }).from(auditLogs).where(publicAuditFilter),
     db
       .select()
       .from(inventoryMovements)
       .orderBy(desc(inventoryMovements.createdAt))
       .limit(100),
-    db
-      .select({
-        id: users.id,
-        email: users.email,
-        fullName: users.fullName,
-        role: users.role,
-      })
-      .from(users),
+    includeActorDetails
+      ? db
+          .select({
+            id: users.id,
+            email: users.email,
+            fullName: users.fullName,
+            role: users.role,
+          })
+          .from(users)
+      : Promise.resolve([]),
     db.select().from(facilities),
     db.select().from(medicines),
   ]);
@@ -819,21 +831,27 @@ export async function getAuditCenterData(
   const total = Number(totalCountRows[0]?.total ?? 0);
   const pagedAudits = pagedAuditsRaw.map((a) => ({
     ...a,
+    actorUserId: includeActorDetails ? a.actorUserId : null,
     actorEmail:
-      includeActorEmail && a.actorUserId
+      includeActorDetails && a.actorUserId
         ? (userMap.get(a.actorUserId)?.email ?? "system")
         : null,
-    actorName: a.actorUserId
-      ? (userMap.get(a.actorUserId)?.fullName ?? "System")
-      : "System Engine",
+    actorName: includeActorDetails
+      ? a.actorUserId
+        ? (userMap.get(a.actorUserId)?.fullName ?? "System")
+        : "System Engine"
+      : a.actorRole
+        ? `Authorized ${a.actorRole}`
+        : "System Engine",
   }));
 
   const movements = allMovements.map((m) => ({
     ...m,
     facilityCode: facMap.get(m.facilityId)?.code ?? "",
     medicineSku: medMap.get(m.medicineId)?.sku ?? "",
+    actorUserId: includeActorDetails ? m.actorUserId : null,
     actorEmail:
-      includeActorEmail && m.actorUserId
+      includeActorDetails && m.actorUserId
         ? (userMap.get(m.actorUserId)?.email ?? "system")
         : null,
   }));

@@ -12,14 +12,14 @@ All tests below were executed directly against the final codebase, **Neon Cloud 
 | Docker Image & Smoke Test | `docker build -t medrelay:local .` + `docker run --env-file .env` | **PASS** (`GET /api/health` 200; `POST /api/ai` 200 `gemini_api`) |
 
 ## 2. Vitest Unit & Neon PostgreSQL Integration Suite (`npm run test`)
-**Total: 10 test files passed, 42 / 42 tests passed (154.23s against Neon Cloud PostgreSQL)**
+**Total: 10 test files passed, 45 / 45 tests passed (157.94s against Neon Cloud PostgreSQL)**
 
 1. `src/tests/env.test.ts` (4/4 passed)
 2. `src/tests/validation.test.ts` (4/4 passed)
 3. `src/tests/schema.test.ts` (3/3 passed)
 4. `src/tests/inventory.test.ts` (4/4 passed)
 5. `src/tests/auth.test.ts` (4/4 passed)
-6. `src/tests/security_audit.test.ts` (3/3 passed — production CORS restriction, `DELETE` method, rate limiter exhaustion)
+6. `src/tests/security_audit.test.ts` (6/6 passed — production CORS restriction, `DELETE` method, rate limiter exhaustion, X-Forwarded-For spoofing resistance, 413 bounded JSON enforcement, and anonymous live Gemini gating + prompt sanitization)
 7. `src/tests/forecasting.test.ts` (7/7 passed)
 8. `src/tests/redistribution.test.ts` (5/5 passed)
 9. `src/tests/procurement_ai_routes.test.ts` (4/4 passed)

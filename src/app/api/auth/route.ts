@@ -8,6 +8,7 @@ import {
   apiOptions,
   enforceRateLimit,
   getRequestSessionUser,
+  parseBoundedJson,
   verifySameOriginRequest,
 } from "@/lib/api-helpers";
 import {
@@ -50,14 +51,10 @@ export async function POST(request: NextRequest) {
   const rateErr = enforceRateLimit(request, "auth_login", 15, 60_000);
   if (rateErr) return rateErr;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiJson(request, { error: "Invalid JSON payload." }, 400);
-  }
+  const bounded = await parseBoundedJson(request, 4096);
+  if (!bounded.ok) return bounded.response;
 
-  const parsed = loginInputSchema.safeParse(body);
+  const parsed = loginInputSchema.safeParse(bounded.data);
   if (!parsed.success) {
     return apiJson(
       request,

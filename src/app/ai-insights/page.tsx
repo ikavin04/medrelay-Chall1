@@ -128,6 +128,11 @@ export default function AiInsightsPage() {
                 {loading ? "Generating..." : "Analyze"}
               </button>
             </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Preset domain briefings use verified database metrics. Guest
+              custom questions evaluate locally in deterministic mode to prevent
+              unauthenticated LLM quota abuse.
+            </p>
           </div>
         </div>
       </form>
