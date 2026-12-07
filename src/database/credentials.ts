@@ -36,22 +36,17 @@ function normalizeOptionalSecret(value: string | undefined): string | undefined 
 
 /**
  * Resolves server-side demo password environment variables without ever returning
- * or logging raw values when empty unless allowDefaults is explicitly enabled for seed.
+ * or logging raw values or falling back to hardcoded defaults.
  */
 export function resolveConfiguredDemoPasswords(
-  env: Record<string, string | undefined> = process.env,
-  allowDefaults = false
+  env: Record<string, string | undefined> = process.env
 ): {
   adminPassword: string | undefined;
   analystPassword: string | undefined;
 } {
-  const envAdmin = normalizeOptionalSecret(env.DEMO_ADMIN_PASSWORD);
-  const envAnalyst = normalizeOptionalSecret(env.DEMO_ANALYST_PASSWORD);
-
   return {
-    adminPassword: envAdmin ?? (allowDefaults ? "MedRelayAdmin!2026" : undefined),
-    analystPassword:
-      envAnalyst ?? (allowDefaults ? "MedRelayAnalyst!2026" : undefined),
+    adminPassword: normalizeOptionalSecret(env.DEMO_ADMIN_PASSWORD),
+    analystPassword: normalizeOptionalSecret(env.DEMO_ANALYST_PASSWORD),
   };
 }
 
@@ -165,21 +160,19 @@ async function syncSingleAccount(
 
 /**
  * Safely and idempotently creates or updates ADMIN and ANALYST password hashes
- * from server environment variables without modifying inventory, transfers,
- * consumption records, or existing audit history.
+ * from explicitly configured server environment variables without modifying inventory,
+ * transfers, consumption records, or existing audit history. Fails closed unless
+ * skipIfMissing is explicitly requested for non-destructive dataset seeding.
  */
 export async function syncDemoUserCredentials(options?: {
   tx?: MedrelayTx;
   adminPassword?: string;
   analystPassword?: string;
-  allowDefaults?: boolean;
+  skipIfMissing?: boolean;
   writeAuditLog?: boolean;
   revokeStaleSessions?: boolean;
 }): Promise<DemoCredentialSyncResult> {
-  const envResolved = resolveConfiguredDemoPasswords(
-    process.env,
-    options?.allowDefaults ?? false
-  );
+  const envResolved = resolveConfiguredDemoPasswords(process.env);
   const adminPassword =
     options?.adminPassword !== undefined
       ? normalizeOptionalSecret(options.adminPassword)
@@ -190,6 +183,24 @@ export async function syncDemoUserCredentials(options?: {
       : envResolved.analystPassword;
 
   if (!adminPassword && !analystPassword) {
+    if (options?.skipIfMissing) {
+      return {
+        accounts: [
+          {
+            email: DEMO_ADMIN_EMAIL,
+            role: "ADMIN",
+            status: "skipped",
+            sessionsRevoked: 0,
+          },
+          {
+            email: DEMO_ANALYST_EMAIL,
+            role: "ANALYST",
+            status: "skipped",
+            sessionsRevoked: 0,
+          },
+        ],
+      };
+    }
     throw new Error(
       "No demo account password environment variables configured. Set DEMO_ADMIN_PASSWORD and/or DEMO_ANALYST_PASSWORD."
     );

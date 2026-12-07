@@ -7,10 +7,21 @@ try {
 }
 
 const ADMIN_EMAIL = "admin@medrelay.local";
-const ADMIN_PASS = process.env.DEMO_ADMIN_PASSWORD ?? "MedRelayAdmin!2026";
+const ADMIN_PASS = process.env.DEMO_ADMIN_PASSWORD;
 const ANALYST_EMAIL = "analyst@medrelay.local";
-const ANALYST_PASS =
-  process.env.DEMO_ANALYST_PASSWORD ?? "MedRelayAnalyst!2026";
+const ANALYST_PASS = process.env.DEMO_ANALYST_PASSWORD;
+
+function requireConfiguredE2ECredentials(): {
+  adminPass: string;
+  analystPass: string;
+} {
+  if (!ADMIN_PASS || !ANALYST_PASS) {
+    throw new Error(
+      "Playwright E2E requires DEMO_ADMIN_PASSWORD and DEMO_ANALYST_PASSWORD to be set in environment or .env."
+    );
+  }
+  return { adminPass: ADMIN_PASS, analystPass: ANALYST_PASS };
+}
 
 test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
   test("verifies all 10 screens render without console errors and enforces RBAC + full Medicine X challenge approval workflow", async ({
@@ -24,6 +35,8 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
         consoleErrors.push(msg.text());
       }
     });
+
+    const { adminPass, analystPass } = requireConfiguredE2ECredentials();
 
     // 0. Health check
     const healthRes = await request.get("/api/health");
@@ -44,7 +57,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
       dashBefore?.challengeHighlight?.proposalStatus === "pending";
     if (!alreadyBaseline) {
       const loginRes = await request.post("/api/auth", {
-        data: { email: ADMIN_EMAIL, password: ADMIN_PASS },
+        data: { email: ADMIN_EMAIL, password: adminPass },
       });
       expect(loginRes.ok()).toBe(true);
       const resetRes = await request.post("/api/demo/reset", {
@@ -111,7 +124,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
 
     // 8. Verify ANALYST cannot perform admin actions
     const analystLogin = await request.post("/api/auth", {
-      data: { email: ANALYST_EMAIL, password: ANALYST_PASS },
+      data: { email: ANALYST_EMAIL, password: analystPass },
     });
     expect(analystLogin.ok()).toBe(true);
     const redBefore = await (await request.get("/api/redistribution")).json();
@@ -141,7 +154,7 @@ test.describe("MEDRELAY End-to-End Challenge Scenario & All 10 Screens", () => {
     await page.goto("/redistribution");
     await page.getByRole("button", { name: /Admin \/ Analyst Sign In/i }).click();
     await page.getByLabel(/Email Address/i).fill(ADMIN_EMAIL);
-    await page.getByLabel(/Password/i).fill(ADMIN_PASS);
+    await page.getByLabel(/Password/i).fill(adminPass);
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /^Sign In$/i })

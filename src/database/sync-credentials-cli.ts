@@ -8,8 +8,15 @@ try {
 }
 
 async function main() {
+  const adminConfigured = Boolean(process.env.DEMO_ADMIN_PASSWORD?.trim());
+  const analystConfigured = Boolean(process.env.DEMO_ANALYST_PASSWORD?.trim());
+  if (!adminConfigured || !analystConfigured) {
+    throw new Error(
+      "Both DEMO_ADMIN_PASSWORD and DEMO_ANALYST_PASSWORD must be configured to run db:sync-credentials."
+    );
+  }
+
   const result = await syncDemoUserCredentials({
-    allowDefaults: false,
     writeAuditLog: true,
     revokeStaleSessions: true,
   });

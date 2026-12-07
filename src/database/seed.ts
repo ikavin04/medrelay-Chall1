@@ -283,10 +283,10 @@ export async function resetAndSeedSyntheticDataset(options?: {
     await tx.delete(medicines);
     await tx.delete(facilities);
 
-    // Upsert / sync demo users (ADMIN & ANALYST) using server environment passwords when configured
+    // Sync demo users only when explicit DEMO_ADMIN_PASSWORD / DEMO_ANALYST_PASSWORD env vars exist
     await syncDemoUserCredentials({
       tx,
-      allowDefaults: true,
+      skipIfMissing: true,
       writeAuditLog: false,
       revokeStaleSessions: true,
     });
